@@ -1,1 +1,132 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# AION: on every push to main, the tests, the sounds, the screens, the browser player, the firmware (with and without
+# USB audio) and the site (the player, the installer, the firmware). A tag vX.Y.Z makes that version and a release.
+# One-time: Settings > Pages > Source: GitHub Actions.
+name: build
 
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION: 1.0.0
+  BSP_REPO: https://github.com/mhellar/pendel-bsp          # pendel-bsp with the USB audio fix (branch uac-int-fix)
+  BSP_COMMIT: 39dd64885a30b6f389835332078cba2b9d010372
+  JIELI_URL: https://jl-update.oss-cn-shenzhen.aliyuncs.com/jieli-linux-toolchains-20260730.1.tar.xz
+  JIELI_SHA256: a1545cddbc451a06bac43eb5cd96d831470c42a97c5c0b1f98879a20fc7647bd   # as fm1-base pins it
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 0 Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"; fi
+
+      - name: 1 Tools (Pillow and fontTools for the screen's fonts, lld for the player, ffmpeg for the MP3)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil python3-fonttools lld ffmpeg
+
+      - name: 2 Tests on the computer (every world, the extremes, FREEZE for ten minutes)
+        run: |
+          make gen
+          make test
+          make strict
+
+      - name: 3 Sounds and screens
+        run: |
+          make wav
+          make screens
+          ffmpeg -loglevel error -y -i build/wav/0_TOUR.wav -codec:a libmp3lame -b:a 192k build/wav/AION_tour.mp3
+
+      - name: 4 The browser player
+        run: make player
+
+      - name: 5 The hardware layer (pendel-bsp, MPL-2.0)
+        run: |
+          rm -rf firmware/bsp
+          git clone -q "$BSP_REPO" firmware/bsp
+          git -C firmware/bsp -c advice.detachedHead=false checkout -q "$BSP_COMMIT"
+
+      - name: 6 JieLi toolchain and AC79 SDK files
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$RUNNER_TEMP/jl.tar.xz" "$JIELI_URL"
+          echo "$JIELI_SHA256  $RUNNER_TEMP/jl.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/jieli" && tar -xf "$RUNNER_TEMP/jl.tar.xz" -C "$HOME/jieli"
+          TC=$(dirname "$(dirname "$(dirname "$(find "$HOME/jieli" -path '*pi32v2/bin/clang' | head -1)")")")
+          test -x "$TC/pi32v2/bin/clang" && test -x "$TC/common/bin/objcopy"
+          echo "JIELI_TOOLCHAIN=$TC" >> "$GITHUB_ENV"
+          firmware/bsp/tools/get_sdk.sh "$HOME/ac79sdk"
+          echo "AC79_SDK=$HOME/ac79sdk" >> "$GITHUB_ENV"
+
+      - name: 7 Firmware
+        run: |
+          mkdir -p out
+          PENDEL_CFLAGS="-DPENDEL_UAC=1" PENDEL_RELEASE="$VERSION" firmware/pa/build.sh
+          cp "build/release-$VERSION/aion-$VERSION.fwsc" "out/aion-$VERSION-usbaudio.fwsc"
+          PENDEL_RELEASE="$VERSION" firmware/pa/build.sh
+          cp "build/release-$VERSION/aion-$VERSION.fwsc" "build/release-$VERSION/aion-$VERSION-app.bin" out/
+          (cd out && sha256sum *.fwsc *.bin > SHA256SUMS)
+          cp LICENSE LICENSING.md out/
+
+      - name: 8 The site (player, installer, firmware)
+        run: |
+          mkdir -p site
+          cp docs/index.html site/index.html
+          python3 web/make_site.py "out/aion-$VERSION.fwsc" "$VERSION" site "https://github.com/$GITHUB_REPOSITORY"
+          cp "out/aion-$VERSION-usbaudio.fwsc" site/firmware/
+          cp build/wav/AION_tour.mp3 build/screens/worlds.png site/
+          touch site/.nojekyll
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aion-firmware-${{ env.VERSION }}
+          path: out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aion-sounds-and-screens
+          path: |
+            build/wav/*.mp3
+            build/wav/*.wav
+            build/screens/*.png
+            build/screens/*.gif
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/*.fwsc
+            out/*.bin
+            out/SHA256SUMS
+            build/wav/AION_tour.mp3
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
