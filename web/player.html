@@ -1,1 +1,311 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     Copyright (C) 2026 Axo (AION). The player: AION's own firmware code (engine, buttons, screen) as WebAssembly. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AION player</title>
+<meta name="claude:search" content="A playable browser emulator of AION, generative ambient firmware for a pocket guitar headphone amp. Eight worlds of drones, chord pads, bells and weather play themselves; you change worlds, freeze the reverb, mutate the key and bend the tape speed with on-screen hardware buttons and a knob. It looks like a small dark device with a colour screen showing an animated scene for each world.">
+<style>
+/* VOICE  quiet, nocturnal, a little reverent: an instrument at night
+   IDEA   the device itself: a small graphite box with a glowing screen, its buttons where your thumbs go
+   PICTURE the 240 px screen, the firmware's own frames, large, in its housing
+   COLOUR night blue-black ground, graphite housing, the world's light from the screen; one warm accent
+   TYPE   Inter Tight (the firmware's face) for everything; four sizes */
+:root{color-scheme:dark;--bg:#07080d;--bg2:#0e1018;--ink:#e9ebf3;--mid:#9aa0b4;--dim:#5b6075;--acc:#ffbc7a;--case:#1b1d24;--case2:#262932;--key:#30333d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#141a2e 0%,var(--bg) 60%);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip;min-height:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button{font:inherit;color:inherit}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 48px;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:clamp(34px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:600;letter-spacing:.02em}
+.lede{color:var(--mid);margin:0 0 22px;max-width:56ch}
+.dev{background:linear-gradient(160deg,var(--case2),var(--case) 40%,#14161c);border-radius:34px;padding:22px 22px 26px;box-shadow:0 1px 0 #3a3e4a inset,0 -2px 0 #0b0c10 inset,0 30px 60px -20px #000,0 0 0 1px #000;max-width:440px;margin:0 auto;position:relative}
+.glass{position:relative;border-radius:14px;padding:10px;background:#050507;box-shadow:0 0 0 1px #000,0 1px 0 #3a3e4a}
+canvas#scr{display:block;width:100%;aspect-ratio:1;border-radius:6px;background:#000;image-rendering:auto}
+.glass::after{content:"";position:absolute;inset:10px;border-radius:6px;background:linear-gradient(150deg,rgba(255,255,255,.07),transparent 38%);pointer-events:none}
+.start{position:absolute;inset:10px;border-radius:6px;display:grid;place-items:center;background:rgba(4,5,10,.72);border:0;cursor:pointer;text-align:center;padding:20px}
+.start b{display:block;font-size:22px;font-weight:600;margin-bottom:4px}.start span{color:var(--mid);font-size:14px}
+.start[hidden]{display:none}
+.row{display:flex;gap:12px;justify-content:space-between;align-items:center;margin-top:18px}
+.k{flex:1;min-height:48px;border-radius:14px;border:0;background:linear-gradient(#383b46,#2a2d36);box-shadow:0 1px 0 #4a4e5c inset,0 3px 0 #101116,0 6px 12px -6px #000;cursor:pointer;font-size:13px;font-weight:500;color:#cfd3e0;touch-action:none;user-select:none;-webkit-user-select:none;padding:6px 8px;line-height:1.15}
+.k small{display:block;font-size:11px;color:var(--dim);font-weight:400}
+.k.on,.k:active{transform:translateY(2px);box-shadow:0 1px 0 #4a4e5c inset,0 1px 0 #101116;background:linear-gradient(#2e313b,#262931)}
+.k.lit{color:var(--acc)}
+.k:focus-visible,.dial:focus-visible,.chip:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.knobrow{display:grid;grid-template-columns:48px 1fr 48px;gap:12px;align-items:center;margin-top:18px}
+.dial{width:112px;height:112px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 40% 30%,#4a4e5a,#24262e 60%,#17181d);box-shadow:0 0 0 6px #121318,0 0 0 7px #2c2f38,0 10px 18px -6px #000;position:relative;cursor:grab;touch-action:none}
+.dial i{position:absolute;left:50%;top:9px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:var(--acc);transform-origin:2px 47px}
+.dial span{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--mid);pointer-events:none;padding-top:44px}
+.kround{min-height:48px;border-radius:50%;aspect-ratio:1}
+.brand{position:absolute;right:28px;bottom:8px;font-size:11px;letter-spacing:.3em;color:#454959}
+</style>
+<main class="wrap">
+<section>
+  <div class="dev" id="dev">
+    <div class="glass"><canvas id="scr" width="240" height="240" aria-label="AION's screen"></canvas>
+      <button class="start" id="start"><div><b>Press to listen</b><span>AION's own firmware, running here</span></div></button></div>
+    <div class="row">
+      <button class="k" data-k="1" data-hold="1">◀ WORLD<small>hold: FREEZE</small></button>
+      <button class="k" data-k="64">HOME<small>values · hold: reset</small></button>
+      <button class="k" data-k="2" data-hold="1">WORLD ▶<small>hold: MUTATE</small></button>
+    </div>
+    <div class="knobrow">
+      <button class="k kround" id="kdn" aria-label="tape down">−</button>
+      <div class="dial" id="dial" tabindex="0" role="slider" aria-label="TAPE knob: turn for tape speed" aria-valuemin="-12" aria-valuemax="7" aria-valuenow="0"><i id="ptr"></i><span>TAPE</span></div>
+      <button class="k kround" id="kup" aria-label="tape up">+</button>
+    </div>
+    <div class="row">
+      <button class="k" id="vdn">VALUE −</button>
+      <button class="k" data-k="16">PUSH<small>next value</small></button>
+      <button class="k" id="vup">VALUE +</button>
+    </div>
+    <div class="row">
+      <button class="k" data-k="128">VOL −<small>MUTATE</small></button>
+      <button class="k" data-k="32" id="frz">VOL +<small>FREEZE</small></button>
+    </div>
+    <div class="brand">AION</div>
+  </div>
+</section>
+<style>
+.side h2{font-size:20px;margin:28px 0 10px;font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.chip{border:1px solid #262a38;background:var(--bg2);border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer;min-height:48px}
+.chip b{display:block;font-weight:600;font-size:14px;letter-spacing:.04em}.chip span{display:block;color:var(--mid);font-size:13px;line-height:1.3}
+.chip.cur{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.vals{display:grid;gap:6px}
+.val{display:grid;grid-template-columns:84px minmax(0,1fr) 36px;gap:10px;align-items:center;font-size:13px;color:var(--mid)}
+.val output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tog{border:1px solid #2c3040;background:var(--bg2);border-radius:999px;padding:10px 16px;cursor:pointer;font-size:14px;min-height:44px}
+.tog[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.keys{position:relative;height:96px;margin-top:14px;display:flex;touch-action:none;user-select:none;-webkit-user-select:none}
+.keys b{flex:1;background:linear-gradient(#e9e9ee,#c9cad3);border:1px solid #111;border-radius:0 0 6px 6px;cursor:pointer}
+.keys b.on{background:linear-gradient(#ffd7ae,#f4a868)}
+.keys i{position:absolute;top:0;height:58%;background:linear-gradient(#2b2d35,#101115);border-radius:0 0 4px 4px;z-index:1;cursor:pointer}
+.keys i.on{background:linear-gradient(#a4672f,#6e3e14)}
+.how{color:var(--mid);font-size:14px;margin:0;padding-left:18px}.how li{margin:3px 0}.how b{color:var(--ink);font-weight:500}
+.note{font-size:13px;color:var(--dim);margin-top:24px}
+.note a{color:var(--mid)}
+</style>
+<section class="side">
+  <h1>AION</h1>
+  <p class="lede">Generative ambient worlds for the M-VAVE Pocket AMP. Each world plays on its own; the buttons and the knob steer it. This is the firmware's own code, compiled for your browser, screen included.</p>
+  <h2>Worlds</h2>
+  <div class="chips" id="chips"></div>
+  <h2>Values</h2>
+  <div class="vals" id="vals"></div>
+  <div class="opts">
+    <button class="tog" id="gtr" aria-pressed="false">Play a guitar into it</button>
+    <button class="tog" id="midi" aria-pressed="false">Use a MIDI keyboard</button>
+  </div>
+  <div class="keys" id="keys" aria-label="keys: play a voice over the world"></div>
+  <h2>On the Pocket AMP</h2>
+  <ul class="how">
+    <li><b>Knob</b>: tape speed, −12 to +7 semitones, gliding like a tape</li>
+    <li><b>PUSH + knob</b>: the value in the footer · <b>PUSH</b>: the next value</li>
+    <li><b>LEFT / RIGHT</b>: change world (a 5-second morph) · hold LEFT: freeze · hold RIGHT: mutate</li>
+    <li><b>VOL+</b>: freeze on/off · <b>VOL−</b>: mutate (a new key and chords) · <b>HOME</b>: all values; hold to reset</li>
+    <li>Your guitar goes into the same echo and reverb. USB MIDI notes play a voice over the world.</li>
+  </ul>
+  <p class="note" id="note">Computer keys: ← → worlds · ↑ ↓ tape · space PUSH · F freeze · M mutate · A–K play notes.</p>
+</section>
+</main>
+<script>
+{
+const WASM = "/*WASM*/";
+const NAMES = [["HALCYON","dawn over a calm sea"],["NYX","night, and the wind outside"],["BOREAS","ice and the north wind"],["LETHE","a slow river, rain on it"],["HYPERION","the sun, and the light it throws"],["TARTARUS","the deep below the deep"],["HESPERIDES","a garden at dusk, birds in it"],["ASTERION","between the stars"]];
+const VALS = ["DENSITY","TONE","SPACE","ECHO","MOTION","WEATHER","GUITAR"];
+// the core: the same in the AudioWorklet (sent as its source) and in the fallback on this page
+class AionCore {
+  constructor(x, rate, post) {
+    this.x = x; this.post = post; this.step = 44118 / rate;
+    x.player_init();
+    this.outP = x.player_out(); this.inP = x.player_in(); this.scrP = x.player_screen();
+    this.q = new Float32Array(128); this.qn = 0; this.qi = 0;
+    this.a = [0, 0]; this.b = [0, 0]; this.f = 0;
+    this.ms = 0; this.nf = 0; this.nk = 0; this.keys = 0;
+    this.gtr = false; this.gl = new Float32Array(512); this.gp = 0; this.gn = 0; this.gt = 0; this.gs = 7;
+  }
+  guitar(n) {                      // a plucked string, now and then (Karplus-Strong), at the engine's rate
+    const o = new Int16Array(this.x.memory.buffer, this.inP, n), P = [40, 43, 45, 47, 50, 52, 55, 57, 59, 62, 64];
+    for (let i = 0; i < n; i++) {
+      if (--this.gt <= 0) {
+        const note = P[(this.gs = (this.gs * 1103515245 + 12345) >>> 0) % P.length] + 12;
+        this.gn = Math.round(44118 / (440 * 2 ** ((note - 69) / 12)));
+        for (let k = 0; k < this.gn; k++) this.gl[k] = Math.random() * 2 - 1;
+        this.gp = 0; this.gt = 44118 * (0.6 + ((this.gs >>> 8) % 100) / 60);
+      }
+      let v = 0;
+      if (this.gn) { const j = this.gp % this.gn, k = (j + 1) % this.gn; v = this.gl[j]; this.gl[j] = (this.gl[j] + this.gl[k]) * 0.4985; this.gp++; }
+      o[i] = Math.max(-32767, Math.min(32767, v * 14000)) | 0;
+    }
+  }
+  more() {
+    const x = this.x;
+    if (this.gtr) this.guitar(64);
+    x.player_audio(64, this.gtr ? 1 : 0);
+    const o = new Int16Array(x.memory.buffer, this.outP, 128);
+    for (let i = 0; i < 128; i++) this.q[i] = o[i] / 32768;
+    this.qn = 64; this.qi = 0;
+    this.ms += 64000 / 44118;
+    if (this.ms >= this.nk) { this.nk = this.ms + 10; x.player_keys(this.keys, this.ms | 0); }
+    if (this.ms >= this.nf) {
+      this.nf = this.ms + 33;
+      if (x.player_frame(this.ms | 0)) {
+        const p = []; for (let i = 0; i < 7; i++) p.push(x.player_param(i));
+        this.post(new Uint8ClampedArray(x.memory.buffer, this.scrP, 240 * 240 * 4).slice(), p, x.player_world());
+      }
+    }
+  }
+  next(t) { if (this.qi >= this.qn) this.more(); t[0] = this.q[2 * this.qi]; t[1] = this.q[2 * this.qi + 1]; this.qi++; }
+  render(L, R) {
+    for (let i = 0; i < L.length; i++) {
+      while (this.f >= 1) { this.f -= 1; const t = this.a; this.a = this.b; this.b = t; this.next(this.b); }
+      L[i] = this.a[0] + (this.b[0] - this.a[0]) * this.f; R[i] = this.a[1] + (this.b[1] - this.a[1]) * this.f;
+      this.f += this.step;
+    }
+  }
+  cmd(d) {
+    const x = this.x, now = this.ms | 0;
+    if (d.t === 'keys') { this.keys = d.v; x.player_keys(this.keys, now); }
+    else if (d.t === 'knob') x.player_knob(d.v, now);
+    else if (d.t === 'value') { x.player_keys(this.keys | 16, now); x.player_knob(d.v, now); x.player_keys(this.keys, now); }
+    else if (d.t === 'midi') x.player_midi(d.v[0], d.v[1], d.v[2]);
+    else if (d.t === 'gtr') this.gtr = d.v;
+  }
+}
+const WORKLET = AionCore.toString() + String.raw`
+class P extends AudioWorkletProcessor {
+  constructor() { super(); this.c = null;
+    this.port.onmessage = (e) => { const d = e.data;
+      if (d.t === 'init') { const x = new WebAssembly.Instance(new WebAssembly.Module(d.bytes), {}).exports;
+        this.c = new AionCore(x, sampleRate, (scr, p, w) => this.port.postMessage({ scr, p, w }, [scr.buffer])); this.port.postMessage({ ready: 1 }); }
+      else if (this.c) this.c.cmd(d); }; }
+  process(i, o) { if (this.c && o[0].length > 1) this.c.render(o[0][0], o[0][1]); return true; }
+}
+registerProcessor('aion', P);`;
 
+const $ = (id) => document.getElementById(id);
+const cv = $('scr'), g = cv.getContext('2d'), img = g.createImageData(240, 240);
+let ctx = null, send = () => {}, started = false, world = 0;
+function bytes() { const s = atob(WASM), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+function screen(scr, p, w) {
+  img.data.set(scr); g.putImageData(img, 0, 0);
+  if (w !== world) { world = w; chips(); }
+  p.forEach((v, i) => { const r = $('v' + i); if (r && document.activeElement !== r) { r.value = Math.round(v / 258); $('o' + i).value = Math.round(v * 100 / 32767); } });
+}
+async function start() {
+  if (started) return; started = true;
+  $('start').hidden = true;
+  const b = bytes();
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+  try {
+    if (!ctx.audioWorklet) throw new Error('no worklet');
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+    await ctx.audioWorklet.addModule(url);
+    const node = new AudioWorkletNode(ctx, 'aion', { numberOfInputs: 0, outputChannelCount: [2] });
+    node.port.onmessage = (e) => { if (e.data.scr) screen(e.data.scr, e.data.p, e.data.w); };
+    node.port.postMessage({ t: 'init', bytes: b });
+    node.connect(ctx.destination);
+    send = (d) => node.port.postMessage(d);
+  } catch (err) {                                   // the fallback: the same core on this page
+    console.info('AION: the AudioWorklet is not available here (' + err + '); playing from the page');
+    const x = (await WebAssembly.instantiate(b, {})).instance.exports;
+    const core = new AionCore(x, ctx.sampleRate, screen);
+    const sp = ctx.createScriptProcessor(2048, 0, 2);
+    sp.onaudioprocess = (e) => core.render(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1));
+    sp.connect(ctx.destination);
+    send = (d) => core.cmd(d);
+  }
+  await ctx.resume();
+}
+$('start').onclick = start;
+// the splash before the sound starts: the firmware's own
+WebAssembly.instantiate(bytes(), {}).then(({ instance }) => { const x = instance.exports; x.player_splash();
+  if (!started) { img.data.set(new Uint8ClampedArray(x.memory.buffer, x.player_screen(), 240 * 240 * 4)); g.putImageData(img, 0, 0); } });
+
+// the buttons: held as long as they are pressed
+let keys = 0;
+const setKeys = (k) => { keys = k; send({ t: 'keys', v: keys }); };
+document.querySelectorAll('.k[data-k]').forEach((b) => {
+  const bit = +b.dataset.k;
+  const down = (e) => { e.preventDefault(); start(); b.classList.add('on'); setKeys(keys | bit); try { b.setPointerCapture(e.pointerId); } catch (_) {} };
+  const up = () => { if (!(keys & bit)) return; b.classList.remove('on'); setKeys(keys & ~bit); };
+  b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { start(); b.classList.add('on'); setKeys(keys | bit); } });
+  b.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') up(); });
+});
+// the knob: drag, wheel, arrows, or its - / +
+let ang = 0;
+const knob = (d) => { if (!d) return; start(); ang += d * 15; $('ptr').style.transform = `rotate(${ang}deg)`; send({ t: 'knob', v: d }); };
+const dial = $('dial');
+let drag = null;
+dial.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, acc: 0 }; dial.setPointerCapture(e.pointerId); start(); });
+dial.addEventListener('pointermove', (e) => { if (!drag) return; const d = (e.clientX - drag.x) - (e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; drag.acc += d; const n = Math.trunc(drag.acc / 16); if (n) { drag.acc -= n * 16; knob(n > 0 ? 1 : -1); } });
+dial.addEventListener('pointerup', () => { drag = null; });
+dial.addEventListener('wheel', (e) => { e.preventDefault(); knob(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+dial.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); knob(1); } if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); knob(-1); } });
+$('kup').onclick = () => knob(1); $('kdn').onclick = () => knob(-1);
+$('vup').onclick = () => { start(); send({ t: 'value', v: 1 }); };
+$('vdn').onclick = () => { start(); send({ t: 'value', v: -1 }); };
+// the worlds
+function chips() {
+  $('chips').innerHTML = NAMES.map(([n, l], i) => `<button class="chip${i === world ? ' cur' : ''}" data-w="${i}"><b>${n}</b><span>${l}</span></button>`).join('');
+}
+chips();
+$('chips').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (!c) return; start(); world = +c.dataset.w; chips(); send({ t: 'midi', v: [0xC0, world, 0] }); });
+// the values (MIDI CC 70..76, as a controller would)
+$('vals').innerHTML = VALS.map((n, i) => `<label class="val">${n}<input type="range" id="v${i}" min="0" max="127" value="64"><output id="o${i}">50</output></label>`).join('');
+VALS.forEach((n, i) => $('v' + i).addEventListener('input', (e) => { start(); const v = +e.target.value; $('o' + i).value = Math.round(v * 258 * 100 / 32767); send({ t: 'midi', v: [0xB0, 70 + i, v] }); }));
+// options
+$('gtr').onclick = () => { start(); const on = $('gtr').getAttribute('aria-pressed') !== 'true'; $('gtr').setAttribute('aria-pressed', on); send({ t: 'gtr', v: on }); };
+$('midi').onclick = async () => {
+  try { const m = await navigator.requestMIDIAccess(); start();
+    const hook = () => m.inputs.forEach((i) => { i.onmidimessage = (e) => { const d = e.data; if (d.length >= 2 && d[0] < 0xF0) send({ t: 'midi', v: [d[0], d[1], d[2] || 0] }); }; });
+    hook(); m.onstatechange = hook; $('midi').setAttribute('aria-pressed', 'true'); $('midi').textContent = `MIDI: ${m.inputs.size} input${m.inputs.size === 1 ? '' : 's'}`;
+  } catch (_) { $('midi').textContent = 'MIDI is not allowed here'; }
+};
+// the keys: two octaves from C3
+const WH = [0, 2, 4, 5, 7, 9, 11], kb = $('keys'), on = new Map();
+let html = '';
+for (let o = 0; o < 2; o++) WH.forEach((s) => { html += `<b data-n="${48 + o * 12 + s}"></b>`; });
+kb.innerHTML = html;
+const nw = 14;
+for (let o = 0; o < 2; o++) [1, 3, 6, 8, 10].forEach((s) => { const pos = o * 7 + WH.indexOf(s - 1) + 1; const i = document.createElement('i'); i.dataset.n = 48 + o * 12 + s; i.style.left = `calc(${pos * 100 / nw}% - ${100 / nw / 3}%)`; i.style.width = `${100 / nw * 2 / 3}%`; kb.appendChild(i); });
+const noteOn = (n, el) => { start(); if (on.has(n)) return; on.set(n, el); el && el.classList.add('on'); send({ t: 'midi', v: [0x90, n, 96] }); };
+const noteOff = (n) => { const el = on.get(n); if (!on.has(n)) return; on.delete(n); el && el.classList.remove('on'); send({ t: 'midi', v: [0x80, n, 0] }); };
+kb.addEventListener('pointerdown', (e) => { const el = e.target.closest('[data-n]'); if (!el) return; e.preventDefault(); noteOn(+el.dataset.n, el); kb.setPointerCapture(e.pointerId); kb.dataset.p = el.dataset.n; });
+const kup = () => { if (kb.dataset.p) { noteOff(+kb.dataset.p); kb.dataset.p = ''; } };
+kb.addEventListener('pointerup', kup); kb.addEventListener('pointercancel', kup);
+// the computer's keys
+const KEYMAP = { a: 60, w: 61, s: 62, e: 63, d: 64, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72, t: 66 };
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); setKeys(keys | (k === 'arrowleft' ? 1 : 2)); }
+  else if (k === 'arrowup' || k === 'arrowdown') { e.preventDefault(); knob(k === 'arrowup' ? 1 : -1); }
+  else if (k === ' ' && document.activeElement === document.body) { e.preventDefault(); setKeys(keys | 16); }
+  else if (k === 'f') { start(); setKeys(keys | 32); setTimeout(() => setKeys(keys & ~32), 60); }
+  else if (k === 'm') { start(); setKeys(keys | 128); setTimeout(() => setKeys(keys & ~128), 60); }
+  else if (k in KEYMAP) noteOn(KEYMAP[k], kb.querySelector(`[data-n="${KEYMAP[k]}"]`));
+});
+window.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'arrowright') setKeys(keys & ~(k === 'arrowleft' ? 1 : 2));
+  else if (k === ' ') setKeys(keys & ~16);
+  else if (k in KEYMAP) noteOff(KEYMAP[k]);
+});
+if (/github\.io$/.test(location.hostname)) $('note').insertAdjacentHTML('afterend', '<p class="note"><a href="install/">Install AION on a Pocket AMP</a> (Chrome or Edge, USB cable).</p>');
+}
+</script>
+</body>
+</html>
