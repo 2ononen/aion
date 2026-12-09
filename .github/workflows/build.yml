@@ -77,9 +77,9 @@ jobs:
       - name: 7 Firmware
         run: |
           mkdir -p out
-          PENDEL_CFLAGS="-DPENDEL_UAC=1" PENDEL_RELEASE="$VERSION" firmware/pa/build.sh
+          PENDEL_CFLAGS="-DPENDEL_UAC=1" PENDEL_RELEASE="$VERSION" sh firmware/pa/build.sh
           cp "build/release-$VERSION/aion-$VERSION.fwsc" "out/aion-$VERSION-usbaudio.fwsc"
-          PENDEL_RELEASE="$VERSION" firmware/pa/build.sh
+          PENDEL_RELEASE="$VERSION" sh firmware/pa/build.sh
           cp "build/release-$VERSION/aion-$VERSION.fwsc" "build/release-$VERSION/aion-$VERSION-app.bin" out/
           (cd out && sha256sum *.fwsc *.bin > SHA256SUMS)
           cp LICENSE LICENSING.md out/
