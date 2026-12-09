@@ -70,7 +70,8 @@ jobs:
           TC=$(dirname "$(dirname "$(dirname "$(find "$HOME/jieli" -path '*pi32v2/bin/clang' | head -1)")")")
           test -x "$TC/pi32v2/bin/clang" && test -x "$TC/common/bin/objcopy"
           echo "JIELI_TOOLCHAIN=$TC" >> "$GITHUB_ENV"
-          firmware/bsp/tools/get_sdk.sh "$HOME/ac79sdk"
+          # JieLi publishes the SDK on Gitee (fm1-base fetches the same revision there); get_sdk.sh checks the files
+          SDK_URL=https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git firmware/bsp/tools/get_sdk.sh "$HOME/ac79sdk"
           echo "AC79_SDK=$HOME/ac79sdk" >> "$GITHUB_ENV"
 
       - name: 7 Firmware
