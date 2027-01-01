@@ -33,7 +33,7 @@ at 50 on the way past.
 | Value | What it does |
 | --- | --- |
 | DENSITY | how many voices a chord has (2 to 6), how often the chords change, how often the sparks fall |
-| TONE | the brightness of the drone, the pads and the reverb |
+| EVOLVE | how fast the world moves on: 5 to 30 seconds a chord, its slow drifts with it (15 at first) |
 | SPACE | the reverb's length (about 1 s to 40 s) and how much goes into it |
 | ECHO | how much goes into the echo, and how long it repeats |
 | MOTION | the drift: detune, the drone's breathing, the chorus, the tape's wow |
@@ -51,7 +51,7 @@ MUTATE changes it.
 
 **MIDI:** USB MIDI notes play a soft voice in the world's colour (bell-like or glassy, as its sparks). The sustain
 pedal (CC 64) holds. CC 1 sets MOTION; CC 70 to 76 (or 20 to 26) set the seven values in order; a program change
-picks the world (0 to 10). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
+picks the world (0 to 12). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
 (SKRATCH // WOB's `tools/midi_bridge.py`, or any MIDI router) passes it on.
 
 ## The worlds
@@ -67,6 +67,8 @@ picks the world (0 to 10). The Pocket AMP is a USB device: a keyboard plugs into
 9. **ARMAGEDDON**: the sky burns. G phrygian dominant, a saw drone with a deep sub, tolling low bells, fire and rumble.
 10. **ESCHATON**: the end of days. F locrian, the lowest drone, very slow chords, the void, a black sun and falling ash.
 11. **ELYSIUM**: the fields above the clouds. E lydian, a choir with slow vibrato, soft plucked strings, faint starlight.
+12. **GEHENNA**: the pit. A low choir, harsh metal bells, fire.
+13. **ATLANTIS**: the drowned city. A choir and soft bells under a muffled swell, fish and bubbles.
 
 ## If something goes wrong
 
