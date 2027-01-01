@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AION player</title>
-<meta name="claude:search" content="A playable browser emulator of AION, generative ambient firmware for a pocket guitar headphone amp. Eight worlds of drones, chord pads, bells and weather play themselves; you change worlds, freeze the reverb, mutate the key and bend the tape speed with on-screen hardware buttons and a knob. It looks like a small dark device with a colour screen showing an animated scene for each world.">
+<meta name="claude:search" content="A playable browser emulator of AION, generative ambient firmware for a pocket guitar headphone amp. Eleven worlds of drones, chord pads, bells and weather play themselves; you change worlds, hold the reverb, mutate the key and bend the tape speed with on-screen hardware buttons and a knob. It looks like a small dark device with a colour screen showing an animated scene for each world.">
 <style>
 /* VOICE  quiet, nocturnal, a little reverent: an instrument at night
    IDEA   the device itself: a small graphite box with a glowing screen, its buttons where your thumbs go
@@ -53,7 +53,7 @@ canvas#scr{display:block;width:100%;aspect-ratio:1;border-radius:6px;background:
     <div class="glass"><canvas id="scr" width="240" height="240" aria-label="AION's screen"></canvas>
       <button class="start" id="start"><div><b>Press to listen</b><span>AION's own firmware, running here</span></div></button></div>
     <div class="row">
-      <button class="k" data-k="1" data-hold="1">◀ WORLD<small>hold: FREEZE</small></button>
+      <button class="k" data-k="1" data-hold="1">◀ WORLD<small>hold: HOLD</small></button>
       <button class="k" data-k="64">HOME<small>values · hold: reset</small></button>
       <button class="k" data-k="2" data-hold="1">WORLD ▶<small>hold: MUTATE</small></button>
     </div>
@@ -69,7 +69,7 @@ canvas#scr{display:block;width:100%;aspect-ratio:1;border-radius:6px;background:
     </div>
     <div class="row">
       <button class="k" data-k="128">VOL −<small>MUTATE</small></button>
-      <button class="k" data-k="32" id="frz">VOL +<small>FREEZE</small></button>
+      <button class="k" data-k="32" id="frz">VOL +<small>HOLD</small></button>
     </div>
     <div class="brand">AION</div>
   </div>
@@ -112,17 +112,17 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
   <ul class="how">
     <li><b>Knob</b>: tape speed, −12 to +7 semitones, gliding like a tape</li>
     <li><b>PUSH + knob</b>: the value in the footer · <b>PUSH</b>: the next value</li>
-    <li><b>LEFT / RIGHT</b>: change world (a 5-second morph) · hold LEFT: freeze · hold RIGHT: mutate</li>
-    <li><b>VOL+</b>: freeze on/off · <b>VOL−</b>: mutate (a new key and chords) · <b>HOME</b>: all values; hold to reset</li>
+    <li><b>LEFT / RIGHT</b>: change world (a 5-second morph) · hold LEFT: HOLD · hold RIGHT: mutate</li>
+    <li><b>VOL+</b>: HOLD on/off · <b>VOL−</b>: mutate (a new key and chords) · <b>HOME</b>: all values; hold to reset</li>
     <li>Your guitar goes into the same echo and reverb. USB MIDI notes play a voice over the world.</li>
   </ul>
-  <p class="note" id="note">Computer keys: ← → worlds · ↑ ↓ tape · space PUSH · F freeze · M mutate · A–K play notes.</p>
+  <p class="note" id="note">Computer keys: ← → worlds · ↑ ↓ tape · space PUSH · F hold · M mutate · A–K play notes.</p>
 </section>
 </main>
 <script>
 {
 const WASM = "/*WASM*/";
-const NAMES = [["HALCYON","dawn over a calm sea"],["NYX","night, and the wind outside"],["BOREAS","ice and the north wind"],["LETHE","a slow river, rain on it"],["HYPERION","the sun, and the light it throws"],["TARTARUS","the deep below the deep"],["HESPERIDES","a garden at dusk, birds in it"],["ASTERION","between the stars"]];
+const NAMES = [["HALCYON","dawn over a calm sea"],["NYX","night, and the wind outside"],["BOREAS","ice and the north wind"],["LETHE","a slow river, rain on it"],["HYPERION","the sun, and the light it throws"],["TARTARUS","the deep below the deep"],["HESPERIDES","a garden at dusk, birds in it"],["ASTERION","between the stars"],["ARMAGEDDON","the sky burns, the ground shakes"],["ESCHATON","the end of days"],["ELYSIUM","the fields above the clouds"]];
 const VALS = ["DENSITY","TONE","SPACE","ECHO","MOTION","WEATHER","GUITAR"];
 // the core: the same in the AudioWorklet (sent as its source) and in the fallback on this page
 class AionCore {
