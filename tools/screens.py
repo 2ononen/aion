@@ -8,13 +8,13 @@ d = sys.argv[1]
 for f in sorted(glob.glob(os.path.join(d, "*.ppm"))):
     if not os.path.basename(f).startswith("anim_"):
         Image.open(f).save(f[:-4] + ".png")
-names = ["HALCYON", "NYX", "BOREAS", "LETHE", "HYPERION", "TARTARUS", "HESPERIDES", "ASTERION"]
+names = ["HALCYON", "NYX", "BOREAS", "LETHE", "HYPERION", "TARTARUS", "HESPERIDES", "ASTERION", "ARMAGEDDON", "ESCHATON", "ELYSIUM"]
 s = 2
-sheet = Image.new("RGB", (4 * 240 * s + 50, 2 * 240 * s + 30), (24, 24, 28))
-for w in range(8):
+sheet = Image.new("RGB", (6 * 240 * s + 70, 2 * 240 * s + 30), (24, 24, 28))
+for w in range(11):
     f = os.path.join(d, f"w{w}.ppm")
     if os.path.exists(f):
-        sheet.paste(Image.open(f).resize((240 * s, 240 * s), Image.NEAREST), (10 + (w % 4) * (240 * s + 10), 10 + (w // 4) * (240 * s + 10)))
+        sheet.paste(Image.open(f).resize((240 * s, 240 * s), Image.NEAREST), (10 + (w % 6) * (240 * s + 10), 10 + (w // 6) * (240 * s + 10)))
     frames = [Image.open(p).convert("P", palette=Image.ADAPTIVE) for p in sorted(glob.glob(os.path.join(d, f"anim_{w}_*.ppm")))]
     if frames:
         frames[0].save(os.path.join(d, f"scene_{w + 1}_{names[w]}.gif"), save_all=True, append_images=frames[1:], duration=200, loop=0)
