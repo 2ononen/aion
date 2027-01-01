@@ -9,7 +9,7 @@ A sibling of [PLEROMA](https://github.com/2ononen/Pleroma) (Sonicake Pocket Mast
 [EMPYREAN](https://github.com/2ononen/empyrean) (M-VAVE FM-1). Built on [Pendel](https://github.com/hugelton/Pendel),
 the open Pocket AMP firmware by Hügelton Instruments, and the path [SKRATCH // WOB](https://github.com/mhellar/wobblelooperpocketamp) opened.
 
-![The seventeen worlds](https://2ononen.github.io/aion/worlds.png)
+![The twenty-two worlds](https://2ononen.github.io/aion/worlds.png)
 
 **[Play it in the browser](https://2ononen.github.io/aion/)** (the firmware's own code, screen included) ·
 **[Install it](https://2ononen.github.io/aion/install/)** · **[Manual](docs/MANUAL.md)**
@@ -44,16 +44,16 @@ ripples where the rain and the plucks land, birds that fly across when they sing
 | Control | What it does |
 | --- | --- |
 | **Knob** | **TAPE**: the whole world's speed, −12 to +7 semitones. It glides there, like a tape changing speed |
-| **PUSH + turn** | the value in the footer: DENSITY, EVOLVE, SPACE, ECHO, MOTION, WEATHER, GUITAR (50 = the world as designed; EVOLVE is 5 to 30 seconds a chord, 15 at first) |
+| **PUSH + turn** | the value in the footer: DENSITY, EVOLVE, SPACE, ECHO, MOTION, WEATHER, GUITAR, BRIGHT, SHIMMER, DRONE (50 = the world as designed; EVOLVE is 5 to 30 seconds a chord, 15 at first) |
 | **PUSH** | the next value |
 | **LEFT / RIGHT** | the previous / next world, a 5-second morph: the drone glides to the new key, the weather crosses over |
-| **LEFT held** | HOLD while held: chords, sparks and weather stop; drone and pads sustain, the reverb holds |
+| **LEFT held** | HOLD while held: it builds (rising tone, quickening heartbeat) over a sustained world; let go for the drop |
 | **RIGHT held** | MUTATE: a new key, the chords in a new order, new drift |
 | **VOL+** | HOLD on / off |
 | **VOL−** | MUTATE |
 | **HOME** | the scene ↔ all seven values; held 1.5 s: every value back to 50, the tape to 0 |
 | **Volume knob** | the volume |
-| **USB MIDI** | notes: a voice in the world's colour · CC 1 MOTION · CC 64 HOLD · CC 70–76 (or 20–26) the seven values · program change: the world |
+| **USB MIDI** | notes: a voice in the world's colour · CC 1 MOTION · CC 64 HOLD · CC 70–79 (or 20–29) the ten values · program change: the world |
 
 ## Install
 
