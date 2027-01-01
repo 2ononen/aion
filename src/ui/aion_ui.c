@@ -43,6 +43,11 @@ static const wpal_t WPAL[AI_WORLDS] = {
     { RGB(4, 6, 10), RGB(14, 24, 34), RGB(8, 14, 20), RGB(226, 236, 240), RGB(230, 190, 100), RGB(150, 210, 230), RGB(0, 0, 0) },
     { RGB(16, 10, 8), RGB(44, 26, 14), RGB(22, 14, 10), RGB(250, 232, 206), RGB(214, 130, 60), RGB(250, 196, 120), RGB(6, 4, 2) },
     { RGB(10, 4, 26), RGB(34, 16, 60), RGB(16, 8, 38), RGB(236, 226, 255), RGB(150, 110, 255), RGB(140, 240, 220), RGB(0, 0, 0) },
+    { RGB(255, 190, 170), RGB(255, 236, 200), RGB(140, 190, 130), RGB(255, 252, 244), RGB(60, 140, 60), RGB(255, 225, 120), RGB(28, 60, 34) },
+    { RGB(80, 30, 90), RGB(244, 150, 70), RGB(190, 120, 60), RGB(255, 240, 210), RGB(240, 180, 80), RGB(255, 225, 140), RGB(60, 30, 20) },
+    { RGB(6, 40, 70), RGB(0, 4, 16), RGB(2, 14, 34), RGB(200, 230, 240), RGB(80, 150, 200), RGB(150, 220, 240), RGB(0, 2, 8) },
+    { RGB(4, 8, 4), RGB(6, 16, 8), RGB(2, 6, 2), RGB(190, 255, 190), RGB(60, 230, 90), RGB(255, 220, 40), RGB(0, 0, 0) },
+    { RGB(48, 28, 20), RGB(120, 76, 48), RGB(40, 22, 16), RGB(255, 236, 204), RGB(220, 150, 80), RGB(255, 210, 130), RGB(14, 10, 8) },
 };
 
 static inline uint16_t mix565(uint16_t a, uint16_t b, int32_t t)          /* a -> b, t 0..256 */
@@ -595,6 +600,19 @@ static void scene_step(const ai_state_t *s, const wpal_t *p)
             ring_i = (ring_i + 1u) % 8u;
         }
         break;
+    case 17:                                               /* BLOOM: pollen */
+        if (motes_of(MK_DOT) < 22 && (new_spark || urn(8) == 0)) {
+            mote_t *m = mote_new(MK_DOT);
+            if (m) {
+                m->x = urn(240) * 256;
+                m->y = (SC0 + 40 + urn(130)) * 256;
+                m->vx = urn(120) - 60;
+                m->vy = -(20 + urn(60));
+                m->life = m->max = 260;
+                m->sz = 1;
+            }
+        }
+        break;
     default:
         break;
     }
@@ -988,6 +1006,164 @@ static void draw_scene(const ai_state_t *s, int32_t fade)
         }
         break;
     }
+    case 17: {                                                   /* BLOOM: vines climb, their flowers open */
+        static const uint16_t PETAL[5] = { RGB(240, 80, 130), RGB(255, 255, 250), RGB(170, 100, 220),
+                                           RGB(255, 140, 60), RGB(240, 70, 70) };
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 150), fade));
+        uint16_t stem = mix565(0, p->acc, fade), leaf = mix565(0, RGB(110, 180, 80), fade);
+        for (int32_t v = 0; v < 7; v++) {
+            uint32_t h = hash32((uint32_t)v + 311u);
+            /* a life: grows, stays in flower, withers back, comes again */
+            int32_t life = (int32_t)(((t >> 8) + h % 1400u) % 1400u);
+            int32_t len = life < 600 ? life : life < 1150 ? 600 : (1400 - life) * 12 / 5;
+            int32_t px = 14 + v * 35 + (int32_t)(h >> 8) % 9, py = SC1, n = 7 + (int32_t)(h >> 16) % 6;
+            for (int32_t j = 0; j < n; j++) {
+                int32_t at = j * 600 / n;
+                if (len <= at)
+                    break;
+                int32_t part = (len - at) * 256 / (600 / n);
+                if (part > 256)
+                    part = 256;
+                int32_t nx = px + (isin((uint32_t)(j * 560000000u) + h + t * 20000u) >> 11) * part / 256;
+                int32_t ny = py - 13 * part / 256;
+                for (int32_t q = 0; q <= 13; q++)                        /* a solid stem */
+                    disc(px + (nx - px) * q / 13, py + (ny - py) * q / 13, 1, stem);
+                if ((j & 1) && part == 256)                              /* a leaf */
+                    for (int32_t q = 2; q <= 10; q++)
+                        disc(nx + ((j & 2) ? q : -q), ny - q / 3, q < 7 ? 2 : 1, leaf);
+                px = nx;
+                py = ny;
+                int32_t open = len - at - 90;                            /* the flower opens after the stem passes */
+                if (open > 0 && (((j & 1) == 0 && j > 0) || j == n - 1)) {
+                    int32_t r = open / 20 > (j == n - 1 ? 10 : 6) ? (j == n - 1 ? 10 : 6) : open / 20;
+                    uint16_t c = mix565(0, PETAL[(h + (uint32_t)j) % 5u], fade);
+                    for (int32_t k = 0; k < 5; k++) {
+                        uint32_t an = (uint32_t)k * 858993459u + t * 4000u;
+                        disc(nx + ((isin(an + 0x40000000u) * r) >> 15), ny + ((isin(an) * r) >> 15), r * 2 / 3 + 1, c);
+                    }
+                    disc(nx, ny, r / 3 + 1, mix565(0, p->part, fade));
+                }
+            }
+        }
+        break;
+    }
+    case 18: {                                                   /* ANUBIS: pyramids, a caravan */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 158), fade));
+        glow(170, 112, 70, p->part, (90 + (drone >> 8)) * fade >> 8);
+        disc(170, 112, 26, mix565(0, p->part, fade));
+        static const int16_t PYR[3][3] = { { 66, 86, 72 }, { 140, 112, 52 }, { 22, 128, 38 } };  /* x, top, half */
+        for (int32_t i = 0; i < 3; i++)
+            for (y = PYR[i][1] > ya ? PYR[i][1] : ya; y < 162 && y < yb; y++) {
+                int32_t hw = (y - PYR[i][1]) * PYR[i][2] / (162 - PYR[i][1]);
+                for (x = PYR[i][0] - hw; x <= PYR[i][0] + hw; x++)
+                    px_set(x, y, mix565(0, mix565(p->dark, p->bot, x < PYR[i][0] ? 130 : 40), fade));
+            }
+        for (y = 162 > ya ? 162 : ya; y < yb; y++)
+            row_fill(y, mix565(0, mix565(p->bot, p->dark, (y - 162) * 5), fade));
+        for (int32_t i = 0; i < 3; i++) {                            /* camels */
+            int32_t cx = (int32_t)(((t >> 10) + (uint32_t)i * 34u) % 320u) - 40;
+            int32_t st = isin(t * 900000u + (uint32_t)i * 1500000000u) >> 13;
+            disc(cx, 178, 5, p->dark);
+            disc(cx - 6, 179, 4, p->dark);
+            disc(cx - 2, 173, 4, p->dark);
+            line_a(cx + 3, 176, cx + 9, 168, p->dark, 256);
+            disc(cx + 10, 167, 2, p->dark);
+            for (int32_t l = -1; l <= 1; l += 2)
+                for (int32_t q = 0; q < 9; q++) {
+                    px_set(cx - 5 + st * l * q / 9, 181 + q, p->dark);
+                    px_set(cx + 2 - st * l * q / 9, 181 + q, p->dark);
+                }
+        }
+        break;
+    }
+    case 19: {                                                   /* LEVIATHAN: the whale passes */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 110), fade));
+        int32_t wx = (int32_t)(((t >> 10) + 150u) % 340u) - 50, wy = 128 + (isin(t * 12000u) >> 11);
+        int32_t flap = isin(t * 90000u) >> 11;
+        uint16_t body = mix565(0, mix565(p->dark, p->acc, 140), fade);
+        uint16_t belly = mix565(0, mix565(p->dark, p->acc, 215), fade);
+        for (int32_t dx = -78; dx <= 52; dx++) {
+            int32_t hh = dx > 0 ? (52 * 52 - dx * dx) / 100 : 27 * (dx + 88) / 88;
+            int32_t cy = wy + (dx < -20 ? flap * (-20 - dx) / 58 : 0);
+            for (int32_t dy = -hh; dy <= hh; dy++)
+                px_set(wx + dx, cy + dy, dy > hh / 3 ? belly : body);
+        }
+        for (int32_t j = 0; j <= 20; j++)                            /* the fluke */
+            for (int32_t dy = -j; dy <= j; dy++)
+                px_set(wx - 74 - j, wy + flap + dy, body);
+        for (int32_t j = 0; j < 26; j++)                             /* a long fin */
+            disc(wx + 12 - j, wy + 14 + j * 2 / 3 + flap * j / 60, 5 - j / 6, body);
+        disc(wx + 32, wy - 2, 2, p->ink);
+        for (int32_t i = 0; i < 40; i++) {                           /* plankton */
+            uint32_t h = hash32((uint32_t)i + 901u);
+            px_add((int32_t)(h % 240u) + (isin(t * 20000u + h) >> 13),
+                   SC0 + (int32_t)((h >> 9) % 170u + (t >> 12)) % 170, p->part, (40 + (int32_t)(h >> 25)) * fade >> 8);
+        }
+        break;
+    }
+    case 20: {                                                   /* DAEDALUS: a labyrinth, and the thread through it */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 130), fade));
+        uint16_t wall = mix565(0, p->acc, fade), gold = mix565(0, p->part, fade);
+        for (int32_t r = 0; r < 11; r++)
+            for (int32_t c = 0; c < 10; c++) {
+                int32_t cx = c * 24, cy = SC0 + r * 16;
+                if (hash32((uint32_t)(r * 10 + c) + 4242u) & 1u) {      /* each cell: a wall above or beside */
+                    for (y = cy; y < cy + 3; y++)
+                        for (x = cx; x < cx + 24; x++)
+                            if (r != 5 && r != 6)
+                                px_set(x, y, wall);
+                } else if (r != 5)
+                    for (y = cy; y < cy + 16; y++)
+                        for (x = cx; x < cx + 3; x++)
+                            px_set(x, y, wall);
+            }
+        int32_t hx = (int32_t)((t >> 9) % 280u) - 20, my = SC0 + 88, step = (int32_t)((t >> 10) & 1u);
+        for (x = 0; x < hx; x++) {                                   /* the thread behind */
+            int32_t ty = my + 5 + (isin((uint32_t)x * 90000000u) >> 13);
+            px_set(x, ty, gold);
+            px_set(x, ty + 1, gold);
+        }
+        for (y = my - 7; y <= my + 4; y++)                           /* a little explorer */
+            for (x = hx - 4; x <= hx + 4; x++)
+                px_set(x, y, y < my - 2 ? p->ink : gold);
+        px_set(hx + 1, my - 5, 0);
+        px_set(hx + 3, my - 5, 0);
+        for (y = my + 5; y < my + 9; y++) {
+            px_set(hx - 3 + step * 2, y, p->ink);
+            px_set(hx + 3 - step * 2, y, p->ink);
+        }
+        break;
+    }
+    case 21: {                                                   /* ORPHEUS: the record turns */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 150), fade));
+        glow(120, 122, 104, p->acc, 60 * fade >> 8);
+        disc(120, 122, 72, mix565(0, p->dark, fade));
+        for (int32_t r = 30; r <= 66; r += 6)
+            for (int32_t k = 0; k < 96; k++) {
+                uint32_t an = (uint32_t)k * 44739242u;
+                int32_t sh = (isin(an * 2u + t * 130000u) >> 9) + 70;
+                px_add(120 + ((isin(an + 0x40000000u) * r) >> 15), 122 + ((isin(an) * r) >> 15), p->ink, (sh > 0 ? sh : 10) * fade >> 8);
+            }
+        disc(120, 122, 22, mix565(0, p->acc, fade));
+        uint32_t spin = t * 130000u;
+        disc(120 + (isin(spin + 0x40000000u) >> 11), 122 + (isin(spin) >> 11), 3, p->ink);
+        disc(120, 122, 2, 0);
+        line_a(214, 56, 176, 108, p->ink, 220);
+        disc(214, 56, 6, mix565(0, p->part, fade));
+        for (int32_t i = 0; i < 5; i++) {                            /* notes rising */
+            int32_t life = (int32_t)(((t >> 9) + (uint32_t)i * 37u) % 180u);
+            int32_t nx = 28 + i * 46 + (isin(t * 30000u + (uint32_t)i * 800000000u) >> 12), ny = SC1 - 14 - life;
+            disc(nx, ny, 3, p->part);
+            for (int32_t q = 0; q < 11; q++)
+                px_set(nx + 3, ny - q, p->part);
+        }
+        break;
+    }
     default: {                                                   /* ASTERION */
         for (y = ya; y < yb; y++)
             row_fill(y, mix565(0, sky(p, y, SC1), fade));
@@ -1008,6 +1184,10 @@ static void draw_scene(const ai_state_t *s, int32_t fade)
             if (((y - SC0) & 3) == 0)
                 for (x = 0; x < W; x += 2)
                     px_mix(x, y, RGB(200, 236, 255), 28);
+    if (s->held)                                               /* the build, filling */
+        for (y = SC0 > ya ? SC0 : ya; y < SC0 + 4 && y < yb; y++)
+            for (x = 0; x < (s->rise * W) >> 15; x++)
+                px_set(x, y, p->acc);
 }
 
 /* ------------------------------------------------------------------------------------- header, footer, overlays --- */
@@ -1154,16 +1334,16 @@ static void draw_values(const aion_view_t *v, const wpal_t *p)
     char b[8];
     cv_rect(0, SC0, W, SC1 - SC0, bg);
     for (unsigned i = 0; i < AI_PARAMS; i++) {
-        int32_t y = SC0 + 6 + (int32_t)i * 24;
+        int32_t y = SC0 + 2 + (int32_t)i * ((SC1 - SC0 - 4) / AI_PARAMS);
         uint16_t rb = bg;
         if (i == v->sel) {
             rb = mix565(bg, p->acc, v->push_held ? 90 : 45);
-            cv_rrect(6, y, W - 12, 22, 6, rb, bg);
+            cv_rrect(6, y, W - 12, (SC1 - SC0 - 4) / AI_PARAMS - 1, 5, rb, bg);
         }
-        cv_text_on(16, y + 4, &AF_S, ai_param_name(i), i == v->sel ? ink : mix565(ink, bg, 70), rb);
-        abar(96, y + 8, 96, 6, s->params[i], i == v->sel ? p->acc : mix565(p->acc, rb, 110), mix565(rb, ink, 40), rb);
+        cv_text_on(16, y + 1, &AF_S, ai_param_name(i), i == v->sel ? ink : mix565(ink, bg, 70), rb);
+        abar(96, y + 5, 96, 5, s->params[i], i == v->sel ? p->acc : mix565(p->acc, rb, 110), mix565(rb, ink, 40), rb);
         put_value(b, i, s->params[i], 1);
-        cv_text_r(W - 14, y + 4, &AF_S, b, mix565(ink, rb, 40), rb);
+        cv_text_r(W - 14, y + 1, &AF_S, b, mix565(ink, rb, 40), rb);
     }
 }
 
