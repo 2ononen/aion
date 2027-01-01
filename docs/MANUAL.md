@@ -6,9 +6,9 @@ keeps changing, chord by chord, for hours. The buttons steer it.
 ## The screen
 
 - **The header**: the world (during a change, the one it's going to, with a line filling under it) and its key. On
-  the right: **TAPE** when the tape isn't at 0, and **FREEZE** when the reverb is frozen.
+  the right: **TAPE** when the tape isn't at 0, and **HOLD** while the world is held.
 - **The scene**: the world's picture, moved by the sound. The sun breathes with the pads, ripples appear where drops
-  and plucks land, the stars fly past faster when the tape runs faster, and everything stops still under FREEZE.
+  and plucks land, the stars fly past faster when the tape runs faster, and everything stops still under HOLD.
 - **The footer**: the value that PUSH + turn sets, its bar and its number, and a dot that lights when the guitar plays.
 
 ## Playing
@@ -20,8 +20,9 @@ weather fades across, new chords begin in the new world's colours, and the pictu
 changing speed, with a slight wow (more with MOTION). Turn it while the echo rings: the repeats keep their pitch,
 the world moves under them.
 
-**Freeze:** hold LEFT, or tap VOL+ to latch it. The reverb holds what it has, forever, and the world plays on over
-it. A frozen cloud under a new world is a good way through a change: freeze, change world, let go.
+**Hold:** hold LEFT, or tap VOL+ to latch it. The chords stop changing, no new sparks fall and the weather fades out,
+while the drone and the pads sustain and the reverb keeps what it has. Guitar and MIDI still play over it. A change of
+world or a MUTATE under HOLD brings one new chord, then holds again.
 
 **Mutate:** hold RIGHT, or tap VOL−. A new key (a fourth, a fifth, a third or a step away), the chords in a new order, the
 sparks in a new register, new drift.
@@ -49,8 +50,8 @@ reverb) into the echo and the reverb with the world. Play slow notes in the worl
 MUTATE changes it.
 
 **MIDI:** USB MIDI notes play a soft voice in the world's colour (bell-like or glassy, as its sparks). The sustain
-pedal (CC 64) freezes. CC 1 sets MOTION; CC 70 to 76 (or 20 to 26) set the seven values in order; a program change
-picks the world (0 to 7). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
+pedal (CC 64) holds. CC 1 sets MOTION; CC 70 to 76 (or 20 to 26) set the seven values in order; a program change
+picks the world (0 to 10). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
 (SKRATCH // WOB's `tools/midi_bridge.py`, or any MIDI router) passes it on.
 
 ## The worlds
@@ -63,6 +64,9 @@ picks the world (0 to 7). The Pocket AMP is a USB device: a keyboard plugs into 
 6. **TARTARUS**: the deep below the deep. B♭ phrygian, a heavy low drone, rare low bells, the void, the longest reverb.
 7. **HESPERIDES**: a garden at dusk. G mixolydian, plucked strings, birds singing in phrases.
 8. **ASTERION**: between the stars. F♯ dorian, glass falling through a long echo, starlight pings.
+9. **ARMAGEDDON**: the sky burns. G phrygian dominant, a saw drone with a deep sub, tolling low bells, fire and rumble.
+10. **ESCHATON**: the end of days. F locrian, the lowest drone, very slow chords, the void, a black sun and falling ash.
+11. **ELYSIUM**: the fields above the clouds. E lydian, a choir with slow vibrato, soft plucked strings, faint starlight.
 
 ## If something goes wrong
 
