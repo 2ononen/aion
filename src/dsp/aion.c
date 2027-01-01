@@ -62,7 +62,7 @@ static uint32_t pitch_inc(int32_t p)
 
 /* ------------------------------------------------------------------------------------------------ wavetables --- */
 #define TLEN 1024u
-enum { W_WARM, W_HOLLOW, W_ORGAN, W_SOFT, W_TABLES };
+enum { W_WARM, W_HOLLOW, W_ORGAN, W_SOFT, W_CHOIR, W_TABLES };
 static int16_t *tbl[W_TABLES][2];             /* [the wave][0 full, 1 for high notes (fewer harmonics)] */
 #define LITE_INC 82748000u                     /* above ~850 Hz: the lite table (no harmonic past Nyquist) */
 
@@ -118,6 +118,12 @@ static void make_tables(void)
     a[0] = 32767; a[1] = 11468; a[2] = 5898; a[3] = 2621;
     make_table(tbl[W_SOFT][0], a, 4);
     make_table(tbl[W_SOFT][1], a, 4);
+    /* CHOIR: an "ah", its formants as they fall around D4 .. D5 (harmonics 3-4 and 9-10) */
+    {
+        static const int16_t AH[12] = { 26000, 11000, 20000, 17000, 5000, 2000, 1500, 2500, 5500, 4500, 2000, 900 };
+        make_table(tbl[W_CHOIR][0], AH, 12);
+        make_table(tbl[W_CHOIR][1], AH, 5);
+    }
 }
 
 /* -------------------------------------------------------------------------------------------------- worlds --- */
@@ -180,6 +186,15 @@ static const world_t WORLDS[AI_WORLDS] = {
     { "ASTERION", "between the stars", 42, 7, { 0, 2, 3, 5, 7, 9, 10 }, 4, { 0, 4, 2, 5 }, 5, { 0, 2, 4, 6, 8 },
       W_SOFT, W_WARM, { 12000, 14000, 10000 }, 24, 5000, 8000, 0, 512, 5000, 300, 2800, 79, 98, AI_W_STARS,
       { 13300, IDX(115), 14000, IDX(145), 10500, 12000, 17000, 560, 18000, 12000, 16000, 21000, 15000, IDX(185), 4300, 9, 1300, 16000, 25, IDX(225) } },
+    { "ARMAGEDDON", "the sky burns, the ground shakes", 31, 7, { 0, 1, 4, 5, 7, 8, 10 }, 4, { 0, 1, 0, 5 }, 4, { 0, 2, 4, 7 },
+      W_WARM, W_HOLLOW, { 16000, 17000, 8000 }, 12, 7000, 9000, 0, 362, 12000, 1400, 6000, 55, 70, AI_W_FIRE,
+      { 17500, IDX(104), 12500, IDX(108), 8000, 11000, 10000, 600, 13000, 8000, 18000, 23000, 0, IDX(118), 3900, 9, 6500, 17000, 24, 17000 } },
+    { "ESCHATON", "the end of days", 29, 7, { 0, 1, 3, 5, 6, 8, 10 }, 4, { 0, 4, 1, 0 }, 4, { 0, 2, 4, 7 },
+      W_WARM, W_WARM, { 13000, 18000, 9000 }, 12, 9000, 12000, 0, 723, 8000, 1800, 9000, 53, 68, AI_W_VOID,
+      { 17500, IDX(96), 12000, IDX(100), 8000, 14000, 11000, 650, 14000, 8000, 19000, 26000, 0, IDX(110), 3900, 11, 11000, 26000, IDX(62), 20 } },
+    { "ELYSIUM", "the fields above the clouds", 40, 7, { 0, 2, 4, 6, 7, 9, 11 }, 4, { 0, 1, 5, 4 }, 5, { 0, 2, 4, 6, 8 },
+      W_SOFT, W_CHOIR, { 8000, 13000, 9000 }, 24, 3800, 7500, 1, 256, 0, 0, 4500, 66, 85, AI_W_STARS,
+      { 9500, IDX(125), 17500, IDX(170), 11000, 6000, 20000, 520, 14000, 12000, 18000, 23000, 14000, IDX(195), 4300, 10, 1400, 14000, 10, IDX(205) } },
 };
 
 static const char *const PARAM_NAMES[AI_PARAMS] = { "DENSITY", "TONE", "SPACE", "ECHO", "MOTION", "WEATHER",
@@ -203,7 +218,7 @@ static const uint16_t AP_LEN[4] = { 177, 133, 473, 347 };
 static const int16_t REV_G[33] = { 8337, 8627, 8895, 9142, 9370, 9579, 9770, 9944, 10103, 10247, 10379, 10498,
                                    10606, 10704, 10792, 10872, 10944, 11008, 11067, 11120, 11167, 11210, 11248, 11283,
                                    11314, 11342, 11367, 11389, 11409, 11427, 11444, 11458, 11471 };
-#define REV_G_FREEZE 11584
+#define REV_G_HOLD 11584
 
 enum { PS_IDLE, PS_WAIT, PS_ATT, PS_SUS, PS_REL };
 
@@ -276,13 +291,15 @@ static struct {
     int16_t *cho, *dl, *dr, *rev[8], *ap[4], *sh;
     uint32_t cho_w, dly_w, rev_w[8], ap_w[4], sh_w;
     uint32_t cho_ph;
+    uint32_t vib_ph;                  /* the choir's vibrato */
     int32_t dly_t;                    /* Q8 samples, slewing to F_DLY_MS */
     int32_t dlp[4];
     int32_t rlp[8];
     int32_t sh_d, sh_lp, sh_fb;
     uint32_t rmod_ph;
-    int32_t rin_gain;                 /* Q15: the reverb's input (FREEZE takes it away) */
-    int8_t freeze;
+    int32_t rin_gain;                 /* Q15: the reverb's input (HOLD takes it away) */
+    int8_t hold, one_chord;           /* one_chord: a new world or key still gets its chord under HOLD */
+    int32_t wx_gain;                  /* Q15: the weather's fade (HOLD: to 0) */
     /* the guitar */
     int32_t g_hp, g_env, g_gate;
     /* the output */
@@ -426,6 +443,8 @@ static void pads_render(int32_t *L, int32_t *R, unsigned o, unsigned n)
         if (v->st == PS_IDLE || v->st == PS_WAIT)
             continue;
         int32_t p = v->pitch + E.tape_pitch;
+        if (v->w == W_CHOIR)                                /* each singer's own vibrato: ~5 Hz, +-12 cents */
+            p += (sine(E.vib_ph + i * 0x2D000000u) * 30) >> 15;
         uint32_t i0 = pitch_inc(p - det), i1 = pitch_inc(p + det + 2);
         const int16_t *t = tbl[v->w][i1 > LITE_INC];
         int32_t a = pole(cut0 + (v->cut >> 7) + ((v->pitch >> 8) - 60) / 3);
@@ -586,7 +605,9 @@ static void sparks_tick(void)
 {
     const world_t *w = WN();
     /* the generator: phrases of 1..4 notes, a random walk over the scale */
-    if (E.phrase_left > 0) {
+    if (E.hold) {
+        E.phrase_left = 0;                      /* HOLD: no new sparks; those sounding ring out */
+    } else if (E.phrase_left > 0) {
         if (--E.phrase_gap <= 0) {
             E.phrase_left--;
             int32_t step = (int32_t)rnd_n(5) - 2;
@@ -1023,6 +1044,7 @@ static void control(void)
 {
     drift_tick();
     live_tick();
+    E.vib_ph += 15600000u;
     /* the tape: a glide to the speed set, and its wow (MOTION) */
     int32_t t = E.tape_set * 256, d = t - E.tape_now;
     int32_t glide = clampi(d >> 6, -6, 6);
@@ -1032,15 +1054,20 @@ static void control(void)
     E.wow_ph += 1300 + (E.drift[3] >> 6);
     E.tape_pitch = E.tape_now + mul15(sine((uint32_t)E.wow_ph << 14), E.p[AI_P_MOTION] >> 11);
     drone_tick();
-    if (--E.chord_left <= 0)
+    if ((!E.hold || E.one_chord) && --E.chord_left <= 0) {
         chord_next();
+        E.one_chord = 0;
+    }
     pads_tick();
     sparks_tick();
-    weather_tick(&E.wx[0], WORLDS[E.world].f[F_W1], WORLDS[E.world].f[F_W2]);
-    if (E.morph < 32767)
-        weather_tick(&E.wx[1], WN()->f[F_W1], WN()->f[F_W2]);
-    /* FREEZE takes the reverb's input away over ~80 ms, and gives it back */
-    int32_t want = E.freeze ? 0 : 32767;
+    E.wx_gain += clampi((E.hold ? 0 : 32767) - E.wx_gain, -24, 24);     /* ~1 s */
+    if (E.wx_gain > 0) {
+        weather_tick(&E.wx[0], WORLDS[E.world].f[F_W1], WORLDS[E.world].f[F_W2]);
+        if (E.morph < 32767)
+            weather_tick(&E.wx[1], WN()->f[F_W1], WN()->f[F_W2]);
+    }
+    /* HOLD takes the reverb's input away over ~80 ms, and gives it back */
+    int32_t want = E.hold ? 0 : 32767;
     E.rin_gain += clampi(want - E.rin_gain, -300, 300);
 }
 
@@ -1056,6 +1083,7 @@ static void render(const int16_t *in, int16_t *out, unsigned o, unsigned n)
     sparks_render(sL, sR, o, n, spk, 20000);
     /* the weather: the world's, and during a morph the next one's, crossing */
     int32_t wl = mul15(E.lv[F_WEATHER_LVL], E.p[AI_P_WEATHER] >> 1) * 2;
+    wl = mul15(wl, E.wx_gain);
     if (E.morph < 32767 && E.wx[1].type != E.wx[0].type) {
         int32_t m = E.morph;
         weather_render(&E.wx[0], wL, wR, n, mul15(wl, 32767 - m), WORLDS[E.world].f[F_W2]);
@@ -1143,11 +1171,11 @@ static void render(const int16_t *in, int16_t *out, unsigned o, unsigned n)
     /* the reverb: two diffusers into an 8-line feedback network (Hadamard), its lines damped, two of them
      * moving; the shimmer (an octave up, from its output) back into it */
     int32_t sp = clampi(E.lv[F_REV_SPACE] + E.p[AI_P_SPACE] - 16384, 0, 32767);
-    int32_t gfb = E.freeze ? REV_G_FREEZE : REV_G[sp >> 10] + (((REV_G[(sp >> 10) + (sp >> 10 < 32)] - REV_G[sp >> 10]) * (sp & 1023)) >> 10);
+    int32_t gfb = E.hold ? REV_G_HOLD : REV_G[sp >> 10] + (((REV_G[(sp >> 10) + (sp >> 10 < 32)] - REV_G[sp >> 10]) * (sp & 1023)) >> 10);
     int32_t rsend = mul15(E.lv[F_REV_SEND], 8192 + (E.p[AI_P_SPACE] >> 1)) * 2;
     rsend = mul15(rsend, E.rin_gain);
-    int32_t damp = E.freeze ? 32767 : pole((E.lv[F_DAMP] + ((E.p[AI_P_TONE] - 16384) >> 2)) >> 7);
-    int32_t shim = E.freeze ? 0 : E.lv[F_SHIMMER];
+    int32_t damp = E.hold ? 32767 : pole((E.lv[F_DAMP] + ((E.p[AI_P_TONE] - 16384) >> 2)) >> 7);
+    int32_t shim = E.hold ? 0 : E.lv[F_SHIMMER];
     {
         int32_t x[8];
         uint32_t mph = E.rmod_ph;
@@ -1331,6 +1359,7 @@ int ai_init(void *mem, size_t size, uint32_t seed)
     for (i = 0; i < 3; i++)
         E.dpitch[i] = (WORLDS[0].root + (i == 0 ? -12 : i == 2 ? 7 : 0)) << 8;
     E.rin_gain = 32767;
+    E.wx_gain = 32767;
     E.sh_d = 3900;
     E.dly_t = 20000 << 8;
     E.chord_left = ticks_ms(300);
@@ -1380,10 +1409,11 @@ void ai_world(unsigned w)
     if (E.wx[1].type == E.wx[0].type)
         E.wx[1] = E.wx[0];
     E.chord_left = ticks_ms(1200);
+    E.one_chord = 1;
     E.spark_deg = (int32_t)WORLDS[w].nscale * ((WORLDS[w].spark_lo + WORLDS[w].spark_hi) / 2 - WORLDS[w].root) / 12;
 }
 
-void ai_freeze(int on) { E.freeze = (int8_t)(on != 0); }
+void ai_hold(int on) { E.hold = (int8_t)(on != 0); }
 
 void ai_seed(uint32_t s)
 {
@@ -1411,6 +1441,7 @@ void ai_mutate(void)
     for (unsigned i = 0; i < 4; i++)
         E.drift_c[i] = 1;
     E.chord_left = ticks_ms(400);
+    E.one_chord = 1;
     E.st.mutations++;
 }
 
@@ -1450,7 +1481,7 @@ const ai_state_t *ai_state(void)
     s->world = (uint8_t)E.world;
     s->target = (uint8_t)E.next;
     s->morph = (uint16_t)E.morph;
-    s->frozen = (uint8_t)E.freeze;
+    s->held = (uint8_t)E.hold;
     s->tape = (int8_t)E.tape_set;
     s->tape_now = (int16_t)E.tape_now;
     s->weather = WORLDS[E.next].weather;

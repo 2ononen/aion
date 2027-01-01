@@ -3,7 +3,7 @@
 /* AION: generative ambient worlds for the M-VAVE Pocket AMP.
  *
  * Every world plays itself: a drone, slow chord pads, sparks (bells, glass, plucks), a weather texture (wind, rain,
- * surf, fire, the void, birds, stars), through a chorus, a ping-pong tape echo and a shimmer reverb that can FREEZE.
+ * surf, fire, the void, birds, stars), through a chorus, a ping-pong tape echo and a shimmer reverb. HOLD stops the world's movement and sustains it.
  * The guitar input goes into the same echo and reverb, so you can play into the world.
  *
  * Fixed point throughout (Q15 samples in int32), no floating point, no 64-bit multiplies (felucca-bsp docs/CPU.md),
@@ -14,7 +14,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AI_WORLDS 8
+#define AI_WORLDS 11
 
 /* the player's values, 0 .. 32767; 16384 is each world as designed */
 enum { AI_P_DENSITY, AI_P_TONE, AI_P_SPACE, AI_P_ECHO, AI_P_MOTION, AI_P_WEATHER, AI_P_GUITAR, AI_PARAMS };
@@ -33,7 +33,7 @@ int ai_init(void *mem, size_t size, uint32_t seed);   /* 0, or -1 if size is sho
 void ai_process(const int16_t *in, int16_t *out_lr, unsigned frames);
 
 void ai_world(unsigned w);                     /* morphs to world w over about 5 s */
-void ai_freeze(int on);                        /* the reverb holds what it has; the world plays on over it */
+void ai_hold(int on);                          /* chords, sparks, weather stop; drone, pads sustain; reverb holds */
 void ai_mutate(void);                          /* a new key, new chords, new drift */
 void ai_seed(uint32_t s);                      /* stirs the dice (the input's noise at power-on) */
 void ai_tape(int32_t semis);                   /* AI_TAPE_MIN .. AI_TAPE_MAX; it glides there like a tape changing speed */
@@ -45,7 +45,7 @@ void ai_note_off(int note);
 typedef struct {
     uint8_t world, target;                     /* the world playing, the one it is morphing to */
     uint16_t morph;                            /* 0 .. 32767 across the morph (32767: arrived) */
-    uint8_t frozen;
+    uint8_t held;
     int8_t tape;                               /* semitones set */
     int16_t tape_now;                          /* where the tape is, 1/256 semitone */
     uint8_t weather;                           /* AI_W_* of the world playing */
