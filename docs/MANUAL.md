@@ -24,6 +24,9 @@ the world moves under them.
 while the drone and the pads sustain and the reverb keeps what it has. Guitar and MIDI still play over it. A change of
 world or a MUTATE under HOLD brings one new chord, then holds again.
 
+**The build and the drop:** while held, a tone climbs two octaves, the drone opens and a heartbeat quickens, full
+after about 8 seconds (the bar at the top). Let go after a second or more and it drops: a deep hit and a new chord.
+
 **Mutate:** hold RIGHT, or tap VOL−. A new key (a fourth, a fifth, a third or a step away), the chords in a new order, the
 sparks in a new register, new drift.
 
@@ -39,6 +42,9 @@ at 50 on the way past.
 | MOTION | the drift: detune, the drone's breathing, the chorus, the tape's wow |
 | WEATHER | the weather's level, from none to twice the world's |
 | GUITAR | the guitar's level, dry and into the echo and reverb (0: off) |
+| BRIGHT | darker or brighter than the world's design |
+| SHIMMER | the octave-up reverb: none, the world's (50), or a lot |
+| DRONE | the drone's level: off to twice |
 
 **HOME** shows all seven at once; HOME again goes back to the scene. Hold HOME 1.5 s to put every value back to 50
 and the tape to 0.
@@ -50,8 +56,8 @@ reverb) into the echo and the reverb with the world. Play slow notes in the worl
 MUTATE changes it.
 
 **MIDI:** USB MIDI notes play a soft voice in the world's colour (bell-like or glassy, as its sparks). The sustain
-pedal (CC 64) holds. CC 1 sets MOTION; CC 70 to 76 (or 20 to 26) set the seven values in order; a program change
-picks the world (0 to 16). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
+pedal (CC 64) holds. CC 1 sets MOTION; CC 70 to 79 (or 20 to 29) set the ten values in order; a program change
+picks the world (0 to 21). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
 (SKRATCH // WOB's `tools/midi_bridge.py`, or any MIDI router) passes it on.
 
 ## The worlds
@@ -82,3 +88,5 @@ AION saves nothing on the unit, so a restart always brings it back to HALCYON wi
 Pendel's safety net is still there: if the firmware ever stops (a crash, or a main loop that hangs for 3 s), the unit
 drops into its boot loader, from where an install always works again. The installer can also return the unit to
 M-VAVE's own firmware.
+
+**Four more:** ANUBIS (a sliding reed flute over a frame drum, pyramids and camels), LEVIATHAN (whale calls in the deep), DAEDALUS (8-bit arpeggios in a maze) and ORPHEUS (a worn music box with record dust). DENSITY sets the speed of ANUBIS's drum, DAEDALUS and ORPHEUS; EVOLVE and DENSITY set how often the whales call.
