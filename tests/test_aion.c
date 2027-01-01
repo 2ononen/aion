@@ -196,6 +196,21 @@ int main(int argc, char **argv)
         check(end ? n >= 3 && n <= 5 : n >= 21 && n <= 27, end ? "evolve: 30 s a chord" : "evolve: 5 s a chord");
     }
 
+    /* the engines: each plays its own notes, and they stop under HOLD */
+    for (unsigned w = 14; w <= 15; w++) {
+        ai_init(pool, sizeof pool, 9);
+        ai_world(w);
+        run(20, NULL, NULL, 0);
+        uint32_t a = ai_state()->sparks;
+        run(20, NULL, NULL, 0);
+        check(ai_state()->sparks > a, "engine: plays");
+        ai_hold(1);
+        run(2, NULL, NULL, 0);
+        a = ai_state()->sparks;
+        run(20, NULL, NULL, 0);
+        check(ai_state()->sparks == a, "engine: holds");
+    }
+
     /* 4. MUTATE fifty times, worlds changed mid-morph, the guitar in */
     {
         meter_t m = { 0 };
