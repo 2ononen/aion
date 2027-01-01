@@ -185,6 +185,17 @@ int main(int argc, char **argv)
         check(ai_state()->sparks > sp, "release: sparks return");
     }
 
+    /* EVOLVE: 5 .. 30 s a chord */
+    for (int end = 0; end < 2; end++) {
+        ai_init(pool, sizeof pool, 5);
+        ai_param(AI_P_EVOLVE, end ? 32767 : 0);
+        run(2, NULL, NULL, 0);
+        uint8_t c0 = ai_state()->chord;
+        run(120, NULL, NULL, 0);
+        int n = (uint8_t)(ai_state()->chord - c0);
+        check(end ? n >= 3 && n <= 5 : n >= 21 && n <= 27, end ? "evolve: 30 s a chord" : "evolve: 5 s a chord");
+    }
+
     /* 4. MUTATE fifty times, worlds changed mid-morph, the guitar in */
     {
         meter_t m = { 0 };
