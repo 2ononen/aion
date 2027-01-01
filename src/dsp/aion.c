@@ -213,10 +213,25 @@ static const world_t WORLDS[AI_WORLDS] = {
     { "AETHER", "memory, scattered into light", 40, 7, { 0, 2, 4, 6, 7, 9, 11 }, 4, { 0, 1, 4, 5 }, 5, { 0, 2, 4, 6, 8 },
       W_SOFT, W_CHOIR, { 6000, 9000, 6000 }, 24, 2500, 5000, 1, 256, 0, 0, 2500, 64, 88, AI_W_STARS,
       { 6000, IDX(110), 7000, IDX(160), 10000, 3000, 18000, 430, 14000, 10000, 18000, 24000, 9000, IDX(180), 7000, 8, 1600, 12000, 12, IDX(200) } },
+    { "BLOOM", "a garden opening", 41, 7, { 0, 2, 4, 6, 7, 9, 11 }, 4, { 0, 3, 1, 4 }, 5, { 0, 2, 4, 6, 8 },
+      W_SOFT, W_CHOIR, { 7000, 12000, 9000 }, 24, 2800, 6000, 1, 256, 0, 0, 2600, 65, 89, AI_W_BIRDS,
+      { 9000, IDX(122), 16000, IDX(168), 13500, 7000, 19000, 430, 17000, 14000, 17000, 22000, 7000, IDX(190), 4300, 10, 1200, 12000, 12000, 6000 } },
+    { "ANUBIS", "the scales, in the desert", 38, 7, { 0, 1, 4, 5, 7, 8, 11 }, 4, { 0, 0, 1, 0 }, 3, { 0, 4, 7 },
+      W_WARM, W_HOLLOW, { 9000, 16000, 12000 }, 12, 5000, 7000, 0, 256, 0, 0, 2000, 62, 81, AI_W_WIND,
+      { 11000, IDX(125), 5000, IDX(105), 9000, 8000, 6000, 430, 12000, 9000, 11000, 19000, 0, IDX(165), 4200, 8, 2000, 14000, 9000, 9000 } },
+    { "LEVIATHAN", "something vast, far below", 33, 7, { 0, 2, 3, 5, 7, 8, 10 }, 4, { 0, 5, 3, 0 }, 3, { 0, 4, 7 },
+      W_SOFT, W_SOFT, { 14000, 11000, 5000 }, 12, 8000, 12000, 0, 256, 0, 0, 3000, 55, 74, AI_W_SURF,
+      { 9000, IDX(95), 5000, IDX(95), 11000, 6000, 14000, 700, 19000, 16000, 22000, 27000, 0, IDX(105), 4200, 10, 3000, 18000, 7000, 3000 } },
+    { "DAEDALUS", "eight bits in the labyrinth", 45, 7, { 0, 2, 3, 5, 7, 9, 10 }, 4, { 0, 3, 6, 4 }, 4, { 0, 2, 4, 6 },
+      W_HOLLOW, W_HOLLOW, { 0, 0, 0 }, 24, 100, 500, 0, 256, 0, 0, 500, 60, 84, AI_W_STARS,
+      { 0, IDX(90), 0, IDX(120), 12000, 1500, 0, 340, 11000, 9000, 4000, 9000, 0, IDX(210), 4300, 0, 500, 9000, 8, IDX(200) } },
+    { "ORPHEUS", "a worn music box", 41, 7, { 0, 2, 4, 5, 7, 9, 11 }, 4, { 0, 5, 3, 4 }, 4, { 0, 2, 4, 6 },
+      W_SOFT, W_SOFT, { 2500, 4000, 2000 }, 24, 3000, 5000, 0, 256, 0, 0, 1500, 72, 93, AI_W_RAIN,
+      { 4000, IDX(100), 8000, IDX(110), 12000, 5000, 12000, 420, 13000, 10000, 13000, 20000, 0, IDX(130), 4300, 12, 1500, 12000, 250, IDX(140) } },
 };
 
 static const char *const PARAM_NAMES[AI_PARAMS] = { "DENSITY", "EVOLVE", "SPACE", "ECHO", "MOTION", "WEATHER",
-                                                    "GUITAR" };
+                                                    "GUITAR", "BRIGHT", "SHIMMER", "DRONE" };
 static const char *const KEY_NAMES[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
 /* --------------------------------------------------------------------------------------------------- state --- */
@@ -278,7 +293,10 @@ typedef struct {
 } weather_t;
 
 /* the last four worlds have engines of their own; the rest share the first */
-enum { EN_CLASSIC, EN_ANALOG, EN_PULSE, EN_GLASS, EN_GRAIN };
+enum { EN_CLASSIC, EN_ANALOG, EN_PULSE, EN_GLASS, EN_GRAIN, EN_FLUTE, EN_WHALE, EN_CHIP, EN_BOX };
+#define NSOLO 4
+enum { SO_FLUTE, SO_WHALE, SO_SQUARE, SO_NOISE, SO_BOX };
+typedef struct { uint32_t ph; int32_t kind, pitch, target, glide, lvl, top, step, dk, a0, a1, gl, gr; } solo_t;
 #define NMODE 20
 #define NGRAIN 12
 typedef struct { uint32_t ph, inc; int32_t lvl, step, dk, top, gl, gr, a0, a1; } mode_t_;
@@ -290,6 +308,9 @@ static struct {
     mode_t_ mode[NMODE];
     grain_t grain[NGRAIN];
     boom_t boom;
+    solo_t solo[NSOLO];               /* the four newest engines' voices */
+    int32_t solo_left, solo_n, solo_deg, beat_n, drum_left;
+    uint32_t solo_vib;
     int32_t ch[6];                    /* the chord sounding, for the sequencer and the strikes */
     unsigned nch;
     int32_t seq_left, seq_n, strike_left, grain_left, dr_mute;
@@ -332,6 +353,9 @@ static struct {
     uint32_t rmod_ph;
     int32_t rin_gain;                 /* Q15: the reverb's input (HOLD takes it away) */
     int8_t hold, one_chord;           /* one_chord: a new world or key still gets its chord under HOLD */
+    int32_t rise, beat_left;          /* HOLD's build (Q15) and its heartbeat */
+    uint32_t riser[2];
+    int32_t riser_a;
     int32_t wx_gain;                  /* Q15: the weather's fade (HOLD: to 0) */
     /* the guitar */
     int32_t g_hp, g_env, g_gate;
@@ -346,7 +370,10 @@ static struct {
 
 /* ---------------------------------------------------------------------------------------------- the scale --- */
 static const world_t *WN(void) { return &WORLDS[E.next]; }
-static inline int eng(void) { return E.next >= 13u ? (int)E.next - 12 : EN_CLASSIC; }
+static inline int eng(void)
+{
+    return E.next >= 18u ? (int)E.next - 13 : E.next >= 13u && E.next <= 16u ? (int)E.next - 12 : EN_CLASSIC;
+}
 static int32_t root_now(void) { return (int32_t)WN()->root + E.key; }
 
 /* a scale degree of world w (any integer) to a semitone offset from its root */
@@ -486,7 +513,7 @@ static void pads_tick(void)
 
 static void pads_render(int32_t *L, int32_t *R, unsigned o, unsigned n)
 {
-    int32_t cut0 = (E.lv[F_PAD_CUT] + mul15(E.drift[1], IDX(10))) >> 7;
+    int32_t cut0 = (E.lv[F_PAD_CUT] + mul15(E.drift[1], IDX(10)) + ((E.p[AI_P_BRIGHT] - 16384) >> 2)) >> 7;
     int32_t det = E.lv[F_DETUNE] * (8192 + (E.p[AI_P_MOTION] >> 1)) >> 14;
     int32_t lvl = E.lv[F_PAD_LVL];
     int32_t meter = 0;
@@ -539,7 +566,7 @@ static void drone_render(int32_t *L, int32_t *R, unsigned o, unsigned n)
         mix[j] = wa->drone_mix[j] + (((wb->drone_mix[j] - wa->drone_mix[j]) * xf) >> 15);
     int32_t det = E.lv[F_DETUNE] * (4096 + (E.p[AI_P_MOTION] >> 1)) >> 13;
     int32_t a0 = E.d_a0, a1 = E.d_a1;
-    int32_t c = (E.lv[F_DRONE_CUT] + mul15(E.drift[0], IDX(14))) >> 7;
+    int32_t c = (E.lv[F_DRONE_CUT] + mul15(E.drift[0], IDX(14)) + ((E.p[AI_P_BRIGHT] - 16384) >> 2) + (E.rise >> 2)) >> 7;   /* the build opens it */
     int32_t ka = pole(c), kb = pole(c + 6);
     for (unsigned j = 0; j < 3; j++) {
         int32_t p = E.dpitch[j] + E.tape_pitch;
@@ -592,6 +619,7 @@ static void drone_tick(void)
     /* the drone breathes: MOTION deepens it */
     int32_t br = mul15(E.drift[2], 4000 + (E.p[AI_P_MOTION] >> 2));
     E.d_a1 = clampi(mul15(E.lv[F_DRONE_LVL], 26000 + br), 0, 32767);
+    E.d_a1 = clampi((E.d_a1 * E.p[AI_P_DRONE]) >> 14, 0, 32767);         /* DRONE: 0 .. twice */
     E.m_drone = E.d_a1;
     (void)w;
 }
@@ -665,7 +693,7 @@ static void sparks_tick(void)
 {
     const world_t *w = WN();
     /* the generator: phrases of 1..4 notes, a random walk over the scale */
-    if (E.hold || eng() == EN_PULSE || eng() == EN_GLASS) {
+    if (E.hold || eng() == EN_PULSE || eng() == EN_GLASS || eng() >= EN_FLUTE) {
         E.phrase_left = 0;                      /* HOLD: no new sparks; those sounding ring out */
     } else if (E.phrase_left > 0) {
         if (--E.phrase_gap <= 0) {
@@ -1151,11 +1179,155 @@ static void glass_strike(void)
     lit(pan, (note - 40) * 5);
 }
 
+static solo_t *solo_play(unsigned i, int kind, int32_t note, int32_t amp, int32_t att_ms, int32_t rel_ms, int32_t pan)
+{
+    solo_t *v = &E.solo[i];
+    int32_t t = ticks_ms(att_ms);
+    if (!v->lvl)
+        v->pitch = note << 8;
+    v->kind = kind;
+    v->target = note << 8;
+    v->glide = 32767;                                  /* at once, unless the caller says otherwise */
+    v->top = amp << 9;
+    v->step = t > 1 ? v->top / t : v->top;
+    v->dk = decay_dk(rel_ms);
+    pan_gains(pan, &v->gl, &v->gr);
+    return v;
+}
+
+static void solo_tick(int en)
+{
+    const world_t *w = WN();
+    int32_t dens = E.p[AI_P_DENSITY], r = root_now();
+    E.solo_vib += 16500000u;                           /* ~5 Hz */
+    if (E.hold || !E.nch)
+        return;
+    if (en == EN_FLUTE) {                              /* a reed flute that slides, over a frame drum */
+        if (--E.solo_left <= 0) {
+            E.solo_deg = clampi(E.solo_deg + (int32_t)rnd_n(5) - 2, 0, 11);
+            int32_t rest = rnd_n(5) == 0;
+            if (!rest) {
+                solo_play(0, SO_FLUTE, r + 24 + degree(w, E.solo_deg), 9000, 130, 900, 14000)->glide = 900;
+                lit(14000, E.solo_deg * 20);
+            }
+            E.solo_left = ticks_ms(300 + (int32_t)rnd_n(1100) + (rest ? 1200 : 0));
+        }
+        if (--E.drum_left <= 0) {
+            static const uint8_t PAT[8] = { 1, 2, 0, 2, 1, 0, 2, 0 };
+            int32_t hit = PAT[E.beat_n++ & 7];
+            if (hit == 1)
+                boom_hit(r - 12, 17000, 180);
+            else if (hit == 2)
+                solo_play(1, SO_NOISE, 60, 5000, 0, 35, 22000);
+            E.drum_left = ticks_ms(290 - ((dens * 110) >> 15));
+        }
+    } else if (en == EN_WHALE) {                       /* long calls that bend across the dark */
+        if (--E.solo_left <= 0) {
+            unsigned i = (unsigned)(E.solo_n++ & 1);
+            int32_t note = E.ch[rnd_n(E.nch)] + (int32_t)rnd_n(2) * 12;
+            int32_t pan = 5000 + (int32_t)rnd_n(22000);
+            solo_t *v = solo_play(i, SO_WHALE, note, 17000, 1200, 2600, pan);
+            v->pitch = (note + (int32_t)rnd_n(15) - 7) << 8;
+            v->glide = 60 + (int32_t)rnd_n(120);
+            lit(pan, 80);
+            int32_t mean = (evolve_ms() / 3 * density_scale()) >> 8;
+            E.solo_left = ticks_ms(mean / 2 + (int32_t)rnd_n((uint32_t)mean + 1u));
+        }
+    } else if (en == EN_CHIP) {                        /* 8-bit: arpeggio, bass, noise hat */
+        if (--E.solo_left <= 0) {
+            int32_t n = E.solo_n++;
+            int32_t note = E.ch[(unsigned)n % E.nch] + 12 + ((n >> 3) & 1) * 12;
+            solo_play(0, SO_SQUARE, note, 8000, 0, 90, (n & 1) ? 11000 : 21000);
+            if (!(n & 3))
+                solo_play(1, SO_SQUARE, r - 12 + ((n & 12) == 12 ? 7 : 0), 8500, 0, 240, 16384);
+            if ((n & 3) == 2)
+                solo_play(2, SO_NOISE, 60, 6000, 0, 25, 19000);
+            if (!(n & 7))
+                boom_hit(r - 12, 22000, 90);
+            if (!(n & 1))
+                lit(16384, (n & 7) * 30);
+            E.solo_left = ticks_ms(170 - ((dens * 90) >> 15));
+        }
+    } else if (en == EN_BOX) {                         /* a music box: the same eight notes until the chord moves */
+        if (--E.solo_left <= 0) {
+            int32_t n = E.solo_n++;
+            uint32_t h = ((uint32_t)E.ch[0] * 2654435761u) >> 3;
+            if (((h >> (n & 15)) & 3u) != 0u) {
+                int32_t note = E.ch[(h >> ((n & 7) * 3)) % E.nch] + 24;
+                int32_t pan = 9000 + (int32_t)rnd_n(15000);
+                solo_play((unsigned)n & 3u, SO_BOX, note, 14000, 0, 900, pan);
+                lit(pan, (n & 7) * 30);
+            }
+            E.solo_left = ticks_ms(420 - ((dens * 220) >> 15));
+        }
+    }
+}
+
+static void solo_env(void)
+{
+    for (unsigned i = 0; i < NSOLO; i++) {
+        solo_t *v = &E.solo[i];
+        v->a0 = v->a1;
+        v->pitch += ((v->target - v->pitch) * (v->glide >> 5)) >> 10;
+        if (v->step) {
+            v->lvl += v->step;
+            if (v->lvl >= v->top) {
+                v->lvl = v->top;
+                v->step = 0;
+            }
+        } else if (v->lvl) {
+            v->lvl = env_decay(v->lvl, v->dk);
+            if (v->lvl < (1 << 11))
+                v->lvl = 0;
+        }
+        v->a1 = v->lvl >> 9;
+    }
+}
+
+static void solo_render(int32_t *L, int32_t *R, unsigned o, unsigned n)
+{
+    for (unsigned i = 0; i < NSOLO; i++) {
+        solo_t *v = &E.solo[i];
+        if (!v->a0 && !v->a1)
+            continue;
+        int32_t p = v->pitch + E.tape_pitch;
+        if (v->kind == SO_FLUTE || v->kind == SO_WHALE)
+            p += (sine(E.solo_vib) * 60) >> 15;
+        else if (v->kind == SO_BOX)
+            p += (sine(E.solo_vib >> 3) * 25) >> 15;   /* the worn spring */
+        uint32_t inc = pitch_inc(p);
+        for (unsigned k = 0; k < n; k++) {
+            int32_t amp = v->a0 + (((v->a1 - v->a0) * (int32_t)(o + k)) >> 5), y;
+            v->ph += inc;
+            switch (v->kind) {
+            case SO_FLUTE: y = ((sine(v->ph) * 3 + sine(v->ph * 2u)) >> 2) + ((int32_t)(rnd() >> 19) - 4096); break;
+            case SO_WHALE: y = (sine(v->ph + (uint32_t)(sine(v->ph) * 16384)) * 3 + sine(v->ph * 3u)) >> 2; break;
+            case SO_SQUARE: y = v->ph < 0x60000000u ? 24000 : -14400; break;
+            case SO_NOISE: y = (int32_t)(rnd() >> 16) - 32768; break;
+            default: y = (sine(v->ph) * 3 + sine(v->ph * 3u)) >> 2; break;
+            }
+            y = mul15(y, amp);
+            L[k] += mul15(y, v->gl);
+            R[k] += mul15(y, v->gr);
+        }
+    }
+    if (eng() == EN_BOX)                               /* dust on the record */
+        for (unsigned k = 0; k < n; k++)
+            if ((rnd() & 2047u) == 0u) {
+                int32_t c = (int32_t)(rnd() >> 20) - 2048;
+                L[k] += c;
+                R[k] += c;
+            }
+}
+
 static void engines_tick(void)
 {
     int en = eng();
     if (en == EN_PULSE)
         pulse_tick();
+    if (en >= EN_FLUTE)
+        solo_tick(en);
+    solo_env();
     if (en == EN_GLASS && !E.hold && E.nch && --E.strike_left <= 0) {
         glass_strike();
         int32_t mean = (evolve_ms() / 5 * density_scale()) >> 8;
@@ -1262,6 +1434,46 @@ static void grains_render(unsigned n)
     }
 }
 
+/* HOLD builds: over ~8 s a tone climbs two octaves, the drone opens, a heartbeat quickens. Letting go after
+ * more than a second drops it: a hit, and the next chord at once. */
+static void hold_tick(void)
+{
+    if (E.hold) {
+        E.rise = clampi(E.rise + 3, 0, 32767);                           /* 32767 / 3 / 1378 = ~8 s */
+        if (--E.beat_left <= 0) {
+            boom_hit(root_now() - 12, 7000 + (E.rise >> 2), 180);
+            E.beat_left = ticks_ms(800 - ((E.rise * 660) >> 15));
+        }
+    } else if (E.rise) {
+        if (E.rise > 4000) {
+            boom_hit(root_now() - 12, 16000 + (E.rise >> 2), 3500);
+            E.chord_left = 1;
+        }
+        E.rise = 0;
+        E.beat_left = 0;
+    }
+}
+
+static void riser_render(int32_t *L, int32_t *R, unsigned n)
+{
+    int32_t want = (E.rise * 3600) >> 15;
+    int32_t a = E.riser_a;
+    if (!a && !want)
+        return;
+    int32_t p = ((root_now() + 12) << 8) + ((E.rise * (24 * 256 >> 3)) >> 12);
+    uint32_t i0 = pitch_inc(p), i1 = pitch_inc(p + 7 * 256 + 20);
+    for (unsigned k = 0; k < n; k++) {
+        a += want > a ? 4 : want < a ? -4 : 0;
+        if (a < 4 && !want)
+            a = 0;
+        E.riser[0] += i0;
+        E.riser[1] += i1;
+        L[k] += mul15(sine(E.riser[0]), a);
+        R[k] += mul15(sine(E.riser[1]), a);
+    }
+    E.riser_a = a;
+}
+
 static void control(void)
 {
     drift_tick();
@@ -1283,6 +1495,7 @@ static void control(void)
     pads_tick();
     sparks_tick();
     engines_tick();
+    hold_tick();
     E.wx_gain += clampi((E.hold ? 0 : 32767) - E.wx_gain, -24, 24);     /* ~1 s */
     if (E.wx_gain > 0) {
         weather_tick(&E.wx[0], WORLDS[E.world].f[F_W1], WORLDS[E.world].f[F_W2]);
@@ -1301,10 +1514,12 @@ static void render(const int16_t *in, int16_t *out, unsigned o, unsigned n)
     for (k = 0; k < n; k++)
         dL[k] = dR[k] = pL[k] = pR[k] = sL[k] = sR[k] = wL[k] = wR[k] = 0;
     drone_render(dL, dR, o, n);
+    riser_render(dL, dR, n);
     pads_render(pL, pR, o, n);
     int32_t spk = E.lv[F_SPARK_LVL];
     sparks_render(sL, sR, o, n, spk, 20000);
     modes_render(sL, sR, dL, dR, o, n);
+    solo_render(sL, sR, o, n);
     /* the weather: the world's, and during a morph the next one's, crossing */
     int32_t wl = mul15(E.lv[F_WEATHER_LVL], E.p[AI_P_WEATHER] >> 1) * 2;
     wl = mul15(wl, E.wx_gain);
@@ -1410,7 +1625,10 @@ static void render(const int16_t *in, int16_t *out, unsigned o, unsigned n)
     int32_t rsend = mul15(E.lv[F_REV_SEND], 8192 + (E.p[AI_P_SPACE] >> 1)) * 2;
     rsend = mul15(rsend, E.rin_gain);
     int32_t damp = E.hold ? 32767 : pole((E.lv[F_DAMP]) >> 7);
-    int32_t shim = E.hold ? 0 : E.lv[F_SHIMMER];
+    int32_t shim = E.lv[F_SHIMMER], sk = E.p[AI_P_SHIMMER] - 16384;     /* SHIMMER: none .. the world's .. a lot */
+    shim = sk < 0 ? (shim * E.p[AI_P_SHIMMER]) >> 14 : shim < 16000 ? shim + (((16000 - shim) * sk) >> 14) : shim;
+    if (E.hold)
+        shim = 0;
     {
         int32_t x[8];
         uint32_t mph = E.rmod_ph;
@@ -1720,6 +1938,7 @@ const ai_state_t *ai_state(void)
     s->target = (uint8_t)E.next;
     s->morph = (uint16_t)E.morph;
     s->held = (uint8_t)E.hold;
+    s->rise = (uint16_t)E.rise;
     s->tape = (int8_t)E.tape_set;
     s->tape_now = (int16_t)E.tape_now;
     s->weather = WORLDS[E.next].weather;
