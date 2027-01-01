@@ -195,9 +195,15 @@ static const world_t WORLDS[AI_WORLDS] = {
     { "ELYSIUM", "the fields above the clouds", 40, 7, { 0, 2, 4, 6, 7, 9, 11 }, 4, { 0, 1, 5, 4 }, 5, { 0, 2, 4, 6, 8 },
       W_SOFT, W_CHOIR, { 8000, 13000, 9000 }, 24, 3800, 7500, 1, 256, 0, 0, 4500, 66, 85, AI_W_STARS,
       { 9500, IDX(125), 17500, IDX(170), 11000, 6000, 20000, 520, 14000, 12000, 18000, 23000, 14000, IDX(195), 4300, 10, 1400, 14000, 10, IDX(205) } },
+    { "GEHENNA", "the pit, burning", 30, 7, { 0, 1, 3, 4, 6, 8, 9 }, 4, { 0, 1, 0, 4 }, 4, { 0, 2, 4, 6 },
+      W_WARM, W_CHOIR, { 15000, 17000, 10000 }, 12, 5000, 8000, 0, 362, 20000, 2600, 3800, 60, 78, AI_W_FIRE,
+      { 17000, IDX(112), 13000, IDX(104), 8500, 15000, 14000, 380, 17000, 10000, 17000, 22000, 0, IDX(130), 3900, 14, 4500, 14000, 30, 20000 } },
+    { "ATLANTIS", "the drowned city", 38, 7, { 0, 2, 3, 5, 7, 9, 10 }, 4, { 0, 3, 6, 4 }, 5, { 0, 2, 4, 6, 8 },
+      W_SOFT, W_CHOIR, { 13000, 13000, 8000 }, 24, 6000, 9000, 0, 512, 5000, 400, 3500, 69, 86, AI_W_SURF,
+      { 13000, IDX(100), 15500, IDX(118), 9500, 9000, 24000, 610, 18000, 13000, 19000, 25000, 5000, IDX(112), 4400, 10, 2800, 16000, 11000, 5000 } },
 };
 
-static const char *const PARAM_NAMES[AI_PARAMS] = { "DENSITY", "TONE", "SPACE", "ECHO", "MOTION", "WEATHER",
+static const char *const PARAM_NAMES[AI_PARAMS] = { "DENSITY", "EVOLVE", "SPACE", "ECHO", "MOTION", "WEATHER",
                                                     "GUITAR" };
 static const char *const KEY_NAMES[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
@@ -353,13 +359,18 @@ static int32_t density_scale(void)            /* Q8: 1.4x at DENSITY 0 .. 1x .. 
     return d < 16384 ? 358 - ((d * 102) >> 14) : 256 - (((d - 16384) * 77) >> 14);
 }
 
+int32_t ai_evolve_secs(int32_t v) { return 5 + (clampi(v, 0, 32767) * 25 + 16383) / 32767; }
+static int32_t evolve_ms(void) { return 5000 + E.p[AI_P_EVOLVE] * 25000 / 32767; }
+
 static void chord_next(void)
 {
     const world_t *w = WN();
     E.prog_i = (E.prog_i + 1u) % w->nprog;
     int32_t c = w->prog[E.order[E.prog_i] % w->nprog];
     int32_t np = 2 + ((E.p[AI_P_DENSITY] * 5) >> 15);                 /* 2 .. 6 voices a chord */
-    int32_t att = w->pad_att, rel = w->pad_rel;
+    int32_t T = evolve_ms();                           /* the pads must swell and fade inside it */
+    int32_t att = w->pad_att < T / 3 ? w->pad_att : T / 3;
+    int32_t rel = w->pad_rel < T * 2 / 3 ? w->pad_rel : T * 2 / 3;
     for (unsigned i = 0; i < NPAD; i++)
         if (E.pad[i].st == PS_ATT || E.pad[i].st == PS_SUS || E.pad[i].st == PS_WAIT) {
             if (E.pad[i].st == PS_WAIT)
@@ -394,8 +405,7 @@ static void chord_next(void)
         v->ph[0] = rnd();
         v->ph[1] = rnd();
     }
-    E.chord_left = ticks_ms((w->f[F_CHORD_MS] * density_scale()) >> 8);
-    E.chord_left = E.chord_left * (24 + (int32_t)rnd_n(17)) >> 5;      /* 0.75 .. 1.25 of it */
+    E.chord_left = ticks_ms(T) * (29 + (int32_t)rnd_n(7)) >> 5;       /* EVOLVE, about +-10% */
     E.st.chord++;
 }
 
@@ -434,7 +444,7 @@ static void pads_tick(void)
 
 static void pads_render(int32_t *L, int32_t *R, unsigned o, unsigned n)
 {
-    int32_t cut0 = (E.lv[F_PAD_CUT] + ((E.p[AI_P_TONE] - 16384) >> 2) + mul15(E.drift[1], IDX(10))) >> 7;
+    int32_t cut0 = (E.lv[F_PAD_CUT] + mul15(E.drift[1], IDX(10))) >> 7;
     int32_t det = E.lv[F_DETUNE] * (8192 + (E.p[AI_P_MOTION] >> 1)) >> 14;
     int32_t lvl = E.lv[F_PAD_LVL];
     int32_t meter = 0;
@@ -481,7 +491,7 @@ static void drone_render(int32_t *L, int32_t *R, unsigned o, unsigned n)
         mix[j] = wa->drone_mix[j] + (((wb->drone_mix[j] - wa->drone_mix[j]) * xf) >> 15);
     int32_t det = E.lv[F_DETUNE] * (4096 + (E.p[AI_P_MOTION] >> 1)) >> 13;
     int32_t a0 = E.d_a0, a1 = E.d_a1;
-    int32_t c = (E.lv[F_DRONE_CUT] + ((E.p[AI_P_TONE] - 16384) >> 2) + mul15(E.drift[0], IDX(14))) >> 7;
+    int32_t c = (E.lv[F_DRONE_CUT] + mul15(E.drift[0], IDX(14))) >> 7;
     int32_t ka = pole(c), kb = pole(c + 6);
     for (unsigned j = 0; j < 3; j++) {
         int32_t p = E.dpitch[j] + E.tape_pitch;
@@ -1008,11 +1018,10 @@ static inline int32_t dread(const int16_t *b, uint32_t len, uint32_t w, int32_t 
 /* --------------------------------------------------------------------------------------------- the control --- */
 static void drift_tick(void)
 {
-    int32_t mo = E.p[AI_P_MOTION];
     for (unsigned i = 0; i < 4; i++) {
         if (--E.drift_c[i] <= 0) {
             E.drift_t[i] = (int32_t)(rnd() >> 16) - 32768;
-            E.drift_c[i] = ticks_ms(4000 + (int32_t)rnd_n(9000) - (mo >> 3));
+            E.drift_c[i] = ticks_ms(evolve_ms() * (8 + (int32_t)rnd_n(17)) >> 4);   /* 0.5 .. 1.5 of EVOLVE */
         }
         E.drift[i] += (E.drift_t[i] - E.drift[i]) >> 12;
     }
@@ -1174,7 +1183,7 @@ static void render(const int16_t *in, int16_t *out, unsigned o, unsigned n)
     int32_t gfb = E.hold ? REV_G_HOLD : REV_G[sp >> 10] + (((REV_G[(sp >> 10) + (sp >> 10 < 32)] - REV_G[sp >> 10]) * (sp & 1023)) >> 10);
     int32_t rsend = mul15(E.lv[F_REV_SEND], 8192 + (E.p[AI_P_SPACE] >> 1)) * 2;
     rsend = mul15(rsend, E.rin_gain);
-    int32_t damp = E.hold ? 32767 : pole((E.lv[F_DAMP] + ((E.p[AI_P_TONE] - 16384) >> 2)) >> 7);
+    int32_t damp = E.hold ? 32767 : pole((E.lv[F_DAMP]) >> 7);
     int32_t shim = E.hold ? 0 : E.lv[F_SHIMMER];
     {
         int32_t x[8];
@@ -1362,6 +1371,7 @@ int ai_init(void *mem, size_t size, uint32_t seed)
     E.wx_gain = 32767;
     E.sh_d = 3900;
     E.dly_t = 20000 << 8;
+    E.p[AI_P_EVOLVE] = 13107;                /* 15 s */
     E.chord_left = ticks_ms(300);
     E.spark_left = ticks_ms(2500);
     E.spark_deg = 14;
@@ -1451,6 +1461,8 @@ void ai_param(unsigned id, int32_t v)
 {
     if (id < AI_PARAMS)
         E.p[id] = clampi(v, 0, 32767);
+    if (id == AI_P_EVOLVE && E.chord_left > ticks_ms(evolve_ms()))
+        E.chord_left = ticks_ms(evolve_ms());   /* turned faster: don't wait out the old time */
 }
 
 void ai_note_on(int note, int vel)

@@ -14,10 +14,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AI_WORLDS 11
+#define AI_WORLDS 13
 
 /* the player's values, 0 .. 32767; 16384 is each world as designed */
-enum { AI_P_DENSITY, AI_P_TONE, AI_P_SPACE, AI_P_ECHO, AI_P_MOTION, AI_P_WEATHER, AI_P_GUITAR, AI_PARAMS };
+enum { AI_P_DENSITY, AI_P_EVOLVE, AI_P_SPACE, AI_P_ECHO, AI_P_MOTION, AI_P_WEATHER, AI_P_GUITAR, AI_PARAMS };
 
 /* the weathers (a world has one) and the scenes the screen draws for them */
 enum { AI_W_WIND, AI_W_RAIN, AI_W_SURF, AI_W_FIRE, AI_W_VOID, AI_W_BIRDS, AI_W_STARS, AI_WEATHERS };
@@ -37,6 +37,7 @@ void ai_hold(int on);                          /* chords, sparks, weather stop; 
 void ai_mutate(void);                          /* a new key, new chords, new drift */
 void ai_seed(uint32_t s);                      /* stirs the dice (the input's noise at power-on) */
 void ai_tape(int32_t semis);                   /* AI_TAPE_MIN .. AI_TAPE_MAX; it glides there like a tape changing speed */
+int32_t ai_evolve_secs(int32_t v);             /* EVOLVE's value as seconds a chord: 5 .. 30 */
 void ai_param(unsigned id, int32_t v);         /* AI_P_*, 0 .. 32767 */
 void ai_note_on(int note, int vel);            /* the keys (USB MIDI): a soft voice in the world's colour */
 void ai_note_off(int note);
