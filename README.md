@@ -9,7 +9,7 @@ A sibling of [PLEROMA](https://github.com/2ononen/Pleroma) (Sonicake Pocket Mast
 [EMPYREAN](https://github.com/2ononen/empyrean) (M-VAVE FM-1). Built on [Pendel](https://github.com/hugelton/Pendel),
 the open Pocket AMP firmware by Hügelton Instruments, and the path [SKRATCH // WOB](https://github.com/mhellar/wobblelooperpocketamp) opened.
 
-![The thirteen worlds](https://2ononen.github.io/aion/worlds.png)
+![The seventeen worlds](https://2ononen.github.io/aion/worlds.png)
 
 **[Play it in the browser](https://2ononen.github.io/aion/)** (the firmware's own code, screen included) ·
 **[Install it](https://2ononen.github.io/aion/install/)** · **[Manual](docs/MANUAL.md)**
@@ -31,6 +31,10 @@ the open Pocket AMP firmware by Hügelton Instruments, and the path [SKRATCH // 
 | 11 | **ELYSIUM**, the fields above the clouds, a choir | E lydian | stars | soft plucked strings |
 | 12 | **GEHENNA**, the pit | F# altered | fire | harsh metal bells |
 | 13 | **ATLANTIS**, the drowned city, a choir | D dorian | surf | soft bells in long echoes |
+| 14 | **PROMETHEUS**, analog cinema | G harmonic minor | rain | resonant brass swells, booms, a slow lead |
+| 15 | **CHRONOS**, pulse | A minor | a faint void | organ arpeggios and a heartbeat |
+| 16 | **HEPHAESTUS**, glass and metal | C phrygian dominant | a faint void | resonator bowls, gongs, bowed glass |
+| 17 | **AETHER**, grain clouds (your guitar too; HOLD freezes them) | E lydian | stars | grains |
 
 Each world has its own scene on the screen, moved by the sound: the sun's path on the sea, snow driven by the wind,
 ripples where the rain and the plucks land, birds that fly across when they sing.
