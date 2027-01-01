@@ -6,11 +6,11 @@
  *   PUSH + turn         the value in the footer (DENSITY, TONE, SPACE, ECHO, MOTION, WEATHER, GUITAR)
  *   PUSH (tap)          the next value
  *   LEFT / RIGHT (tap)  the previous / next world (a 5 s morph)
- *   LEFT held           FREEZE while held          RIGHT held   MUTATE
- *   VOL+                FREEZE on / off            VOL-         MUTATE
+ *   LEFT held           HOLD while held          RIGHT held   MUTATE
+ *   VOL+                HOLD on / off            VOL-         MUTATE
  *   HOME (tap)          the scene <-> all the values; held 1.5 s: every value back to the middle, the tape to 0
  *   the volume knob     the volume (the firmware's)
- *   MIDI                notes play a voice in the world's colour; CC 1 MOTION, CC 64 FREEZE, CC 70..76 or 20..26 the
+ *   MIDI                notes play a voice in the world's colour; CC 1 MOTION, CC 64 HOLD, CC 70..76 or 20..26 the
  *                       values, program change the world
  *
  * The engine runs in the audio interrupt; what the buttons and MIDI ask of it goes through two small queues it empties
@@ -35,7 +35,7 @@ static uint8_t pool[POOL_BYTES] APP_POOL __attribute__((aligned(8)));
 #define WORLD_SHOW_MS 2400u
 
 /* ------------------------------------------------------------------------------------------------ the queues --- */
-enum { OP_WORLD, OP_FREEZE, OP_MUTATE, OP_TAPE, OP_PARAM, OP_ON, OP_OFF, OP_SEED };
+enum { OP_WORLD, OP_HOLD, OP_MUTATE, OP_TAPE, OP_PARAM, OP_ON, OP_OFF, OP_SEED };
 typedef struct {
     uint8_t op;
     int32_t a, b;
@@ -63,7 +63,7 @@ static void drain(queue_t *q)
         const cmd_t *c = &q->c[q->r % NCMD];
         switch (c->op) {
         case OP_WORLD: ai_world((unsigned)c->a); break;
-        case OP_FREEZE: ai_freeze(c->a); break;
+        case OP_HOLD: ai_hold(c->a); break;
         case OP_MUTATE: ai_mutate(); break;
         case OP_TAPE: ai_tape(c->a); break;
         case OP_PARAM: ai_param((unsigned)c->a, c->b); break;
@@ -86,7 +86,7 @@ static struct {
     int32_t params[AI_PARAMS];
     int32_t tape;
     unsigned world;
-    uint8_t latch, hold, midi_hold;       /* FREEZE: VOL+'s latch, LEFT held, the sustain pedal */
+    uint8_t latch, held_btn, midi_hold;   /* HOLD: VOL+'s latch, LEFT held, the sustain pedal */
     uint32_t last_knob;
     uint32_t seed;
     unsigned seed_n;
@@ -118,7 +118,7 @@ static void word(const char *w, uint32_t now)
     show(AO_WORD, now, SHOW_MS);
 }
 
-static void freeze_now(void) { push(&q_ui, OP_FREEZE, A.latch || A.hold || A.midi_hold, 0); }
+static void hold_now(void) { push(&q_ui, OP_HOLD, A.latch || A.held_btn || A.midi_hold, 0); }
 
 static void world_to(unsigned w, uint32_t now)
 {
@@ -176,10 +176,10 @@ void app_keys(uint8_t down, uint32_t now)
     }
     if (press & APP_K_SEL)
         A.push_turned = 0;
-    if (press & APP_K_LOOP) {             /* VOL+: FREEZE on / off */
+    if (press & APP_K_LOOP) {             /* VOL+: HOLD on / off */
         A.latch ^= 1u;
-        freeze_now();
-        word(A.latch ? "FREEZE" : "THAW", now);
+        hold_now();
+        word(A.latch ? "HOLD" : "RELEASE", now);
     }
     if (press & APP_K_STOP) {             /* VOL-: MUTATE */
         push(&q_ui, OP_MUTATE, 0, 0);
@@ -189,9 +189,9 @@ void app_keys(uint8_t down, uint32_t now)
     unsigned il = bit_index(APP_K_UP), ir = bit_index(APP_K_DN), ih = bit_index(APP_K_HOME);
     if ((down & APP_K_UP) && !A.fired[il] && now - A.t_down[il] >= HOLD_MS) {
         A.fired[il] = 1;
-        A.hold = 1;
-        freeze_now();
-        word("FREEZE", now);
+        A.held_btn = 1;
+        hold_now();
+        word("HOLD", now);
     }
     if ((down & APP_K_DN) && !A.fired[ir] && now - A.t_down[ir] >= HOLD_MS) {
         A.fired[ir] = 1;
@@ -211,8 +211,8 @@ void app_keys(uint8_t down, uint32_t now)
     /* releases */
     if (rel & APP_K_UP) {
         if (A.fired[il]) {
-            A.hold = 0;
-            freeze_now();
+            A.held_btn = 0;
+            hold_now();
             A.dirty = 1;
         } else
             world_to(A.world + AI_WORLDS - 1u, now);
@@ -276,7 +276,7 @@ void app_midi(uint8_t st, uint8_t d1, uint8_t d2)
             A.dirty = 1;
         } else if (d1 == 64) {
             A.midi_hold = d2 >= 64;
-            push(&q_midi, OP_FREEZE, A.latch || A.hold || A.midi_hold, 0);
+            push(&q_midi, OP_HOLD, A.latch || A.held_btn || A.midi_hold, 0);
         } else if (d1 == 123)
             for (int n = 0; n < 128; n++)
                 push(&q_midi, OP_OFF, n, 0);
