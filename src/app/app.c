@@ -269,7 +269,7 @@ void app_midi(uint8_t st, uint8_t d1, uint8_t d2)
     else if (t == 0x80u || t == 0x90u)
         push(&q_midi, OP_OFF, d1, 0);
     else if (t == 0xB0u) {
-        int p = d1 == 1 ? AI_P_MOTION : d1 >= 70 && d1 <= 76 ? d1 - 70 : d1 >= 20 && d1 <= 26 ? d1 - 20 : -1;
+        int p = d1 == 1 ? AI_P_MOTION : d1 >= 70 && d1 <= 79 ? d1 - 70 : d1 >= 20 && d1 <= 29 ? d1 - 20 : -1;
         if (p >= 0) {
             A.params[p] = d2 * 258 > 32767 ? 32767 : d2 * 258;
             push(&q_midi, OP_PARAM, p, A.params[p]);
