@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Axo (AION) */
 /* AION's screens on Pendel's canvas. Pendel's ui.c comes in whole (its fonts, palettes, splash and notices for the
- * update); AION draws its own frames with the same canvas: a header (the world, FREEZE, the tape), the scene (each
+ * update); AION draws its own frames with the same canvas: a header (the world, HOLD, the tape), the scene (each
  * world's living picture, moved by the sound), a footer (the value PUSH + turn sets) and the overlays. */
 #define ui_splash pendel_ui_splash
 #include "ui.c"
@@ -34,6 +34,9 @@ static const wpal_t WPAL[AI_WORLDS] = {
     { RGB(0, 0, 0), RGB(10, 0, 2), RGB(64, 2, 4), RGB(240, 210, 200), RGB(230, 50, 30), RGB(255, 110, 40), RGB(0, 0, 0) },
     { RGB(46, 22, 78), RGB(244, 124, 84), RGB(30, 16, 40), RGB(255, 232, 214), RGB(255, 176, 96), RGB(255, 240, 150), RGB(22, 12, 30) },
     { RGB(0, 0, 6), RGB(10, 10, 34), RGB(4, 4, 16), RGB(220, 230, 255), RGB(150, 182, 255), RGB(236, 240, 255), RGB(0, 0, 0) },
+    { RGB(20, 0, 0), RGB(170, 36, 8), RGB(16, 2, 0), RGB(255, 222, 196), RGB(255, 84, 24), RGB(255, 160, 50), RGB(8, 0, 0) },
+    { RGB(8, 8, 10), RGB(70, 58, 52), RGB(10, 9, 9), RGB(228, 222, 214), RGB(220, 170, 120), RGB(150, 144, 138), RGB(0, 0, 0) },
+    { RGB(92, 138, 214), RGB(255, 226, 170), RGB(220, 196, 210), RGB(255, 252, 240), RGB(255, 214, 110), RGB(255, 248, 214), RGB(40, 48, 86) },
 };
 
 static inline uint16_t mix565(uint16_t a, uint16_t b, int32_t t)          /* a -> b, t 0..256 */
@@ -191,7 +194,7 @@ static unsigned motes_of(uint8_t kind)
 
 static struct {
     int8_t world;                      /* the scene shown (-1: none yet) */
-    uint32_t t;                        /* its time: frames x 256, at the tape's speed (FREEZE: still) */
+    uint32_t t;                        /* its time: frames x 256, at the tape's speed (HOLD: still) */
     int32_t sp;                        /* the speed this frame, Q8 */
     uint32_t sparks, muts;
     int16_t hm[W], hm2[W];             /* silhouettes */
@@ -245,6 +248,17 @@ static void scene_start(unsigned w, uint32_t seed)
     case 6:
         hills(scn.hm2, 160, 12, seed + 9u);
         hills(scn.hm, 182, 14, seed);
+        break;
+    case 8:                                                 /* a broken skyline */
+        for (int32_t x = 0; x < W; x++) {
+            uint32_t r = hash32(seed + (uint32_t)(x / 14));
+            scn.hm[x] = (int16_t)(148 + (int32_t)(r % 40u) + (int32_t)(hash32(seed * 3u + (uint32_t)x) % 5u));
+        }
+        break;
+    case 9: hills(scn.hm, 180, 8, seed); break;
+    case 10:                                                /* two banks of cloud */
+        hills(scn.hm2, 158, 14, seed + 9u);
+        hills(scn.hm, 180, 16, seed);
         break;
     default: break;
     }
@@ -445,6 +459,64 @@ static void scene_step(const ai_state_t *s, const wpal_t *p)
                 m->vx = -(500 + urn(500));
                 m->vy = 250 + urn(250);
                 m->life = m->max = 24;
+            }
+        }
+        break;
+    case 8:                                                /* ARMAGEDDON: embers, and what falls */
+        if (motes_of(MK_EMBER) < 30 && urn(2) == 0) {
+            mote_t *m = mote_new(MK_EMBER);
+            if (m) {
+                m->x = urn(240) * 256;
+                m->y = (SC1 - 20) * 256;
+                m->vx = urn(120) - 60;
+                m->vy = -(120 + urn(220));
+                m->life = m->max = (int16_t)(90 + urn(120));
+                m->aux = (int16_t)urn(1000);
+            }
+        }
+        if (new_spark || urn(40) == 0) {
+            mote_t *m = mote_new(MK_SHOOT);
+            if (m) {
+                m->x = (60 + urn(200)) * 256;
+                m->y = (SC0 + urn(30)) * 256;
+                m->vx = -(400 + urn(400));
+                m->vy = 500 + urn(400);
+                m->life = m->max = 36;
+            }
+        }
+        break;
+    case 9:                                                /* ESCHATON: ash coming down */
+        if (motes_of(MK_DOT) < 60 && urn(2) == 0) {
+            mote_t *m = mote_new(MK_DOT);
+            if (m) {
+                m->x = urn(240) * 256;
+                m->y = (SC0 - 4) * 256;
+                m->vx = urn(60) - 30;
+                m->vy = 40 + urn(90);
+                m->life = m->max = 800;
+                m->sz = (uint8_t)(1 + (urn(6) == 0));
+            }
+        }
+        break;
+    case 10:                                               /* ELYSIUM: light rising, a glint a pluck */
+        if (motes_of(MK_DOT) < 28 && urn(3) == 0) {
+            mote_t *m = mote_new(MK_DOT);
+            if (m) {
+                m->x = urn(240) * 256;
+                m->y = (SC1 - 10) * 256;
+                m->vx = urn(40) - 20;
+                m->vy = -(40 + urn(80));
+                m->life = m->max = 500;
+                m->sz = (uint8_t)(1 + (urn(5) == 0));
+            }
+        }
+        if (new_spark) {
+            mote_t *m = mote_new(MK_GLINT);
+            if (m) {
+                m->x = (s->spark_x * 220 / 255 + 10) * 256;
+                m->y = (SC0 + 130 - s->spark_y * 100 / 255) * 256;
+                m->vx = m->vy = 0;
+                m->life = m->max = 40;
             }
         }
         break;
@@ -667,6 +739,44 @@ static void draw_scene(const ai_state_t *s, int32_t fade)
             }
         break;
     }
+    case 8: {                                                    /* ARMAGEDDON */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 162), fade));
+        glow(120, 182, 100, p->acc, (80 + (drone >> 8)) * fade >> 8);
+        for (y = ya; y < yb; y++)
+            for (x = 0; x < W; x++)
+                if (y >= scn.hm[x])
+                    px_set(x, y, mix565(0, p->dark, fade));
+        break;
+    }
+    case 9: {                                                    /* ESCHATON: the black sun */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 168), fade));
+        glow(120, 100, 64, p->acc, (110 + (drone >> 8) + (pads >> 9)) * fade >> 8);
+        disc(120, 100, 28, 0);
+        for (y = ya; y < yb; y++)
+            for (x = 0; x < W; x++)
+                if (y >= scn.hm[x])
+                    px_set(x, y, p->dark);
+        break;
+    }
+    case 10: {                                                   /* ELYSIUM */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 140), fade));
+        glow(120, 66, 70, p->part, (90 + (pads >> 8)) * fade >> 8);
+        for (int32_t r = -3; r <= 3; r++)                            /* rays from above */
+            line_a(120 + r * 8, 70, 120 + r * 46 + (isin(t * 700u + (uint32_t)r * 600000000u) >> 12), SC1, p->part,
+                   (24 + (pads >> 10)) * fade >> 8);
+        disc(120, 66, 14, mix565(0, p->ink, fade));
+        for (y = ya; y < yb; y++)
+            for (x = 0; x < W; x++) {
+                if (y >= scn.hm[x])
+                    px_set(x, y, mix565(0, mix565(p->ink, p->bot, (y - scn.hm[x]) * 8), fade));
+                else if (y >= scn.hm2[x])
+                    px_set(x, y, mix565(0, mix565(p->ink, p->mid, 110 + (y - scn.hm2[x]) * 4), fade));
+            }
+        break;
+    }
     default: {                                                   /* ASTERION */
         for (y = ya; y < yb; y++)
             row_fill(y, mix565(0, sky(p, y, SC1), fade));
@@ -682,7 +792,7 @@ static void draw_scene(const ai_state_t *s, int32_t fade)
     }
     }
     draw_motes(s, p, fade);
-    if (s->frozen)                                               /* FREEZE: the picture held under ice */
+    if (s->held)                                               /* HOLD: the picture held under ice */
         for (y = ya; y < yb; y++)
             if (((y - SC0) & 3) == 0)
                 for (x = 0; x < W; x += 2)
@@ -719,10 +829,10 @@ static void draw_head(const aion_view_t *v, const wpal_t *p, uint32_t now)
     x = cv_text_on(10, (AHEAD_H - AF_M.h) / 2 + 1, &AF_M, name, ink, bg);
     cv_text_on(x + 6, (AHEAD_H - AF_S.h) / 2 + 2, &AF_S, ai_key_name(s->root), mix565(ink, bg, 110), bg);
     int32_t xr = W - 8;
-    if (s->frozen) {
-        int32_t tw = text_w(&AF_S, "FREEZE");
+    if (s->held) {
+        int32_t tw = text_w(&AF_S, "HOLD");
         cv_rrect(xr - tw - 12, 6, tw + 12, AHEAD_H - 12, 5, RGB(196, 234, 255), bg);
-        cv_text_on(xr - tw - 6, (AHEAD_H - AF_S.h) / 2 + 1, &AF_S, "FREEZE", RGB(10, 30, 50), RGB(196, 234, 255));
+        cv_text_on(xr - tw - 6, (AHEAD_H - AF_S.h) / 2 + 1, &AF_S, "HOLD", RGB(10, 30, 50), RGB(196, 234, 255));
         xr -= tw + 18;
     }
     if (s->tape) {
@@ -853,7 +963,7 @@ void aion_ui_draw(const aion_view_t *v, uint32_t now)
     }
     scn.fade = fade;
     int32_t ts = s->tape_now / 256 - AI_TAPE_MIN;
-    scn.sp = s->frozen ? 0 : TAPE_SP[ts < 0 ? 0 : ts > 19 ? 19 : ts];
+    scn.sp = s->held ? 0 : TAPE_SP[ts < 0 ? 0 : ts > 19 ? 19 : ts];
     scn.t += (uint32_t)scn.sp;
     const wpal_t *p = &WPAL[scn.world];
     scene_step(s, p);

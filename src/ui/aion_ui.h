@@ -18,7 +18,7 @@ typedef struct {
     uint8_t sel;               /* the value PUSH + turn sets (AI_P_*) */
     uint8_t overlay;           /* AO_*, shown until overlay_until */
     uint32_t overlay_until;
-    const char *word;          /* AO_WORD: FREEZE, MUTATE, ... */
+    const char *word;          /* AO_WORD: HOLD, MUTATE, ... */
     uint8_t push_held;
     uint8_t batt;              /* 0..3, 4 USB power, 0xFF not known */
 } aion_view_t;
