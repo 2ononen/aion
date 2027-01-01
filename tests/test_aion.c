@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Axo (AION) */
-/* AION's engine on the computer: every world with several seeds at the controls' extremes, FREEZE held for ten
+/* AION's engine on the computer: every world with several seeds at the controls' extremes, HOLD held for ten
  * minutes, the tape at both ends, MUTATE again and again, the guitar in; the levels each gives, and nothing that
  * clips, sticks or falls silent. With a folder: the WAVs (each world, and a tour through all of them).
  *   test_aion [OUTDIR] */
@@ -144,27 +144,45 @@ int main(int argc, char **argv)
         check(mn > -45, "extremes: nothing falls silent");
     }
 
-    /* 3. FREEZE held ten minutes: no growth, no collapse */
+    /* 3. HOLD held ten minutes: no growth, no collapse */
     {
         ai_init(pool, sizeof pool, 4242);
         ai_world(4);
         ai_param(AI_P_SPACE, 32767);
         run(20, NULL, NULL, 0);
-        ai_freeze(1);
+        ai_hold(1);
         double first = 0, last = 0;
         for (unsigned minute = 0; minute < 10; minute++) {
             meter_t m = { 0 };
             run(60, &m, NULL, 0);
             if (!minute) first = rms_db(&m);
             last = rms_db(&m);
-            check(m.clip == 0, "freeze: no clipping");
+            check(m.clip == 0, "hold: no clipping");
         }
-        ai_freeze(0);
+        ai_hold(0);
         meter_t m = { 0 };
         run(30, &m, NULL, 0);
-        printf("\nfreeze: first minute %.1f dB, tenth %.1f dB, after %.1f dB\n", first, last, rms_db(&m));
-        check(fabs(last - first) < 6, "freeze holds steady");
-        check(m.clip == 0, "after freeze: no clipping");
+        printf("\nhold: first minute %.1f dB, tenth %.1f dB, after %.1f dB\n", first, last, rms_db(&m));
+        check(fabs(last - first) < 6, "hold holds steady");
+        check(m.clip == 0, "after hold: no clipping");
+    }
+
+    /* HOLD: no new sparks, chords stand still; a new world still gets its chord */
+    {
+        ai_init(pool, sizeof pool, 11);
+        run(15, NULL, NULL, 0);
+        ai_hold(1);
+        run(2, NULL, NULL, 0);
+        uint32_t sp = ai_state()->sparks;
+        uint8_t ch = ai_state()->chord;
+        run(60, NULL, NULL, 0);
+        check(ai_state()->sparks == sp && ai_state()->chord == ch, "hold: chords and sparks stop");
+        ai_world(8);
+        run(30, NULL, NULL, 0);
+        check(ai_state()->chord == (uint8_t)(ch + 1), "hold: one chord for a new world");
+        ai_hold(0);
+        run(60, NULL, NULL, 0);
+        check(ai_state()->sparks > sp, "release: sparks return");
     }
 
     /* 4. MUTATE fifty times, worlds changed mid-morph, the guitar in */
@@ -225,7 +243,7 @@ int main(int argc, char **argv)
         for (unsigned w = 0; w < AI_WORLDS; w++) {
             ai_world(w);
             run(28, NULL, &tour, 0);
-            if (w == 1) { ai_freeze(1); run(8, NULL, &tour, 0); ai_freeze(0); }
+            if (w == 1) { ai_hold(1); run(8, NULL, &tour, 0); ai_hold(0); }
             if (w == 2) { ai_tape(-5); run(8, NULL, &tour, 0); ai_tape(0); }
             if (w == 4) { ai_mutate(); run(8, NULL, &tour, 0); }
             if (w == 6) { ai_param(AI_P_GUITAR, 20000); run(8, NULL, &tour, 1); }

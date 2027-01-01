@@ -81,7 +81,7 @@ int main(int argc, char **argv)
     run(3000);
     save("01_halcyon_title");
     run(4000);
-    for (unsigned w = 0; w < 8; w++) {
+    for (unsigned w = 0; w < 11; w++) {
         if (w)
             tap(APP_K_DN, 60), run(9000);
         for (unsigned f = 0; f < 24; f++) {
@@ -105,9 +105,9 @@ int main(int argc, char **argv)
     run(1500);
     tap(APP_K_LOOP, 60);
     run(300);
-    save("12_freeze_word");
+    save("12_hold_word");
     run(1500);
-    save("13_frozen");
+    save("13_held");
     tap(APP_K_LOOP, 60);
     tap(APP_K_HOME, 60);
     run(300);
