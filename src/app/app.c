@@ -3,7 +3,7 @@
 /* AION's application: the buttons, the knob and MIDI into the engine, the screen out of it.
  *
  *   the knob            TAPE: the whole world's speed, -12 .. +7 semitones (it glides there, like a tape)
- *   PUSH + turn         the value in the footer (DENSITY, TONE, SPACE, ECHO, MOTION, WEATHER, GUITAR)
+ *   PUSH + turn         the value in the footer (DENSITY, EVOLVE, SPACE, ECHO, MOTION, WEATHER, GUITAR)
  *   PUSH (tap)          the next value
  *   LEFT / RIGHT (tap)  the previous / next world (a 5 s morph)
  *   LEFT held           HOLD while held          RIGHT held   MUTATE
@@ -137,7 +137,7 @@ void app_init(uint32_t palette)
     A.ok = ai_init(pool, sizeof pool, 0xA1017u) == 0;
     ui_init(palette);
     for (unsigned i = 0; i < AI_PARAMS; i++)
-        A.params[i] = 16384;
+        A.params[i] = i == AI_P_EVOLVE ? 13107 : 16384;   /* EVOLVE: 15 s */
     A.v.sel = AI_P_DENSITY;
     A.v.page = AV_SCENE;
     A.v.batt = 0xFF;
@@ -201,8 +201,8 @@ void app_keys(uint8_t down, uint32_t now)
     if ((down & APP_K_HOME) && !A.fired[ih] && now - A.t_down[ih] >= HOME_HOLD_MS) {
         A.fired[ih] = 1;
         for (unsigned i = 0; i < AI_PARAMS; i++) {
-            A.params[i] = 16384;
-            push(&q_ui, OP_PARAM, (int32_t)i, 16384);
+            A.params[i] = i == AI_P_EVOLVE ? 13107 : 16384;   /* EVOLVE: 15 s */
+            push(&q_ui, OP_PARAM, (int32_t)i, A.params[i]);
         }
         A.tape = 0;
         push(&q_ui, OP_TAPE, 0, 0);
@@ -244,7 +244,7 @@ void app_knob(int32_t detents, uint32_t now)
         unsigned i = A.v.sel;
         int32_t v = A.params[i] + detents * (fast ? 1536 : 512);
         v = v < 0 ? 0 : v > 32767 ? 32767 : v;
-        if (v > 16100 && v < 16700 && (A.params[i] < 16100 || A.params[i] > 16700))
+        if (i != AI_P_EVOLVE && v > 16100 && v < 16700 && (A.params[i] < 16100 || A.params[i] > 16700))
             v = 16384;                    /* the middle (each world as designed) catches the knob */
         A.params[i] = v;
         A.push_turned = 1;
