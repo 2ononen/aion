@@ -201,6 +201,18 @@ static const world_t WORLDS[AI_WORLDS] = {
     { "ATLANTIS", "the drowned city", 38, 7, { 0, 2, 3, 5, 7, 9, 10 }, 4, { 0, 3, 6, 4 }, 5, { 0, 2, 4, 6, 8 },
       W_SOFT, W_CHOIR, { 13000, 13000, 8000 }, 24, 6000, 9000, 0, 512, 5000, 400, 3500, 69, 86, AI_W_SURF,
       { 13000, IDX(100), 15500, IDX(118), 9500, 9000, 24000, 610, 18000, 13000, 19000, 25000, 5000, IDX(112), 4400, 10, 2800, 16000, 11000, 5000 } },
+    { "PROMETHEUS", "neon rain, a city of brass", 31, 7, { 0, 2, 3, 5, 7, 8, 11 }, 4, { 0, 5, 3, 4 }, 4, { 0, 2, 4, 6 },
+      W_WARM, W_WARM, { 12000, 11000, 6000 }, 24, 3500, 6000, 0, 256, 7000, 3000, 3500, 67, 84, AI_W_RAIN,
+      { 8000, IDX(110), 19000, IDX(140), 9000, 5000, 20000, 480, 13000, 9000, 16000, 24000, 2000, IDX(150), 4200, 22, 5500, 14000, 300, IDX(190) } },
+    { "CHRONOS", "the clock of the universe", 33, 7, { 0, 2, 3, 5, 7, 8, 10 }, 4, { 0, 5, 2, 6 }, 4, { 0, 2, 4, 6 },
+      W_SOFT, W_HOLLOW, { 9000, 12000, 6000 }, 24, 3000, 4000, 0, 512, 6000, 1500, 550, 57, 88, AI_W_VOID,
+      { 7000, IDX(100), 9000, IDX(130), 10500, 0, 12000, 600, 14000, 10000, 13000, 20000, 6000, IDX(160), 4100, 6, 3000, 12000, IDX(90), 10 } },
+    { "HEPHAESTUS", "bronze, glass, the forge at rest", 36, 7, { 0, 1, 4, 5, 7, 8, 10 }, 4, { 0, 1, 3, 0 }, 4, { 0, 2, 4, 6 },
+      W_SOFT, W_SOFT, { 6000, 5000, 2000 }, 24, 3000, 5000, 0, 512, 3000, 500, 3000, 60, 80, AI_W_VOID,
+      { 4000, IDX(90), 0, IDX(110), 12000, 5000, 8000, 590, 13000, 9000, 18000, 25000, 5000, IDX(180), 4200, 4, 5000, 12000, IDX(96), 16 } },
+    { "AETHER", "memory, scattered into light", 40, 7, { 0, 2, 4, 6, 7, 9, 11 }, 4, { 0, 1, 4, 5 }, 5, { 0, 2, 4, 6, 8 },
+      W_SOFT, W_CHOIR, { 6000, 9000, 6000 }, 24, 2500, 5000, 1, 256, 0, 0, 2500, 64, 88, AI_W_STARS,
+      { 6000, IDX(110), 7000, IDX(160), 10000, 3000, 18000, 430, 14000, 10000, 18000, 24000, 9000, IDX(180), 7000, 8, 1600, 12000, 12, IDX(200) } },
 };
 
 static const char *const PARAM_NAMES[AI_PARAMS] = { "DENSITY", "EVOLVE", "SPACE", "ECHO", "MOTION", "WEATHER",
@@ -265,8 +277,23 @@ typedef struct {
     int32_t dinc[2], amp[2], cnt[2], len[2], left[2];
 } weather_t;
 
+/* the last four worlds have engines of their own; the rest share the first */
+enum { EN_CLASSIC, EN_ANALOG, EN_PULSE, EN_GLASS, EN_GRAIN };
+#define NMODE 20
+#define NGRAIN 12
+typedef struct { uint32_t ph, inc; int32_t lvl, step, dk, top, gl, gr, a0, a1; } mode_t_;
+typedef struct { int32_t t, len, rate, winc, gl, gr; uint32_t start; } grain_t;
+typedef struct { uint32_t ph; int32_t pitch, low, lvl, dk, a0, a1; } boom_t;
+
 static struct {
     ai_state_t st;
+    mode_t_ mode[NMODE];
+    grain_t grain[NGRAIN];
+    boom_t boom;
+    int32_t ch[6];                    /* the chord sounding, for the sequencer and the strikes */
+    unsigned nch;
+    int32_t seq_left, seq_n, strike_left, grain_left, dr_mute;
+    uint32_t cap_w;
     uint32_t seed;
     int32_t p[AI_PARAMS];
     /* the world and the morph */
@@ -319,6 +346,7 @@ static struct {
 
 /* ---------------------------------------------------------------------------------------------- the scale --- */
 static const world_t *WN(void) { return &WORLDS[E.next]; }
+static inline int eng(void) { return E.next >= 13u ? (int)E.next - 12 : EN_CLASSIC; }
 static int32_t root_now(void) { return (int32_t)WN()->root + E.key; }
 
 /* a scale degree of world w (any integer) to a semitone offset from its root */
@@ -361,6 +389,14 @@ static int32_t density_scale(void)            /* Q8: 1.4x at DENSITY 0 .. 1x .. 
 
 int32_t ai_evolve_secs(int32_t v) { return 5 + (clampi(v, 0, 32767) * 25 + 16383) / 32767; }
 static int32_t evolve_ms(void) { return 5000 + E.p[AI_P_EVOLVE] * 25000 / 32767; }
+
+static void boom_hit(int32_t note, int32_t amp, int32_t ms)
+{
+    E.boom.low = note << 8;
+    E.boom.pitch = (note + 22) << 8;                   /* it falls to its note */
+    E.boom.lvl = amp << 9;
+    E.boom.dk = decay_dk(ms);
+}
 
 static void chord_next(void)
 {
@@ -405,6 +441,12 @@ static void chord_next(void)
         v->ph[0] = rnd();
         v->ph[1] = rnd();
     }
+    for (int32_t j = 0; j < np && j < 6; j++)
+        E.ch[j] = base + degree(w, c + w->stack[(first + j) % w->nstack]) + 12 * ((first + j) / w->nstack);
+    E.nch = (unsigned)(np < 6 ? np : 6);
+    E.seq_n = 0;
+    if (eng() == EN_ANALOG)
+        boom_hit(root_now() - 12, 26000, 2600);
     E.chord_left = ticks_ms(T) * (29 + (int32_t)rnd_n(7)) >> 5;       /* EVOLVE, about +-10% */
     E.st.chord++;
 }
@@ -455,9 +497,14 @@ static void pads_render(int32_t *L, int32_t *R, unsigned o, unsigned n)
         int32_t p = v->pitch + E.tape_pitch;
         if (v->w == W_CHOIR)                                /* each singer's own vibrato: ~5 Hz, +-12 cents */
             p += (sine(E.vib_ph + i * 0x2D000000u) * 30) >> 15;
+        int brass = eng() == EN_ANALOG;
+        if (brass)
+            p -= (32767 - v->a1) >> 9;                      /* up to the note as it swells */
         uint32_t i0 = pitch_inc(p - det), i1 = pitch_inc(p + det + 2);
         const int16_t *t = tbl[v->w][i1 > LITE_INC];
-        int32_t a = pole(cut0 + (v->cut >> 7) + ((v->pitch >> 8) - 60) / 3);
+        int32_t a = pole(cut0 + (v->cut >> 7) + ((v->pitch >> 8) - 60) / 3 +
+                         (brass ? ((v->a1 * 100) >> 15) - 55 : 0));
+        int32_t q = brass ? 24000 : 0;
         int32_t a0 = mul15(v->a0, lvl), a1 = mul15(v->a1, lvl);
         int32_t lp1 = v->lp1, lp2 = v->lp2, gl = v->gl, gr = v->gr;
         uint32_t ph0 = v->ph[0], ph1 = v->ph[1];
@@ -465,6 +512,7 @@ static void pads_render(int32_t *L, int32_t *R, unsigned o, unsigned n)
             int32_t x = (tread(t, ph0) + tread(t, ph1)) >> 1;
             ph0 += i0;
             ph1 += i1;
+            x += mul15(clampi(lp1 - lp2, -40000, 40000), q);
             lp1 += ((x - lp1) * a) >> 15;
             lp2 += ((lp1 - lp2) * a) >> 15;
             int32_t amp = a0 + (((a1 - a0) * (int32_t)(o + k)) >> 5);
@@ -583,6 +631,8 @@ static void spark_strike(spark_t *v, const world_t *w, int32_t note, int32_t vel
     v->mph = 0;
     pan_gains(pan, &v->gl, &v->gr);
     v->a0 = 0;
+    if (!keys && eng() == EN_ANALOG)
+        v->step = ENV_FULL / ticks_ms(450);               /* a lead that swells */
     v->vel = vel;
     v->note = note;
     if (v->kind == 1) {                                   /* a plucked string: the line filled with a noise burst */
@@ -615,7 +665,7 @@ static void sparks_tick(void)
 {
     const world_t *w = WN();
     /* the generator: phrases of 1..4 notes, a random walk over the scale */
-    if (E.hold) {
+    if (E.hold || eng() == EN_PULSE || eng() == EN_GLASS) {
         E.phrase_left = 0;                      /* HOLD: no new sparks; those sounding ring out */
     } else if (E.phrase_left > 0) {
         if (--E.phrase_gap <= 0) {
@@ -1049,6 +1099,169 @@ static void live_tick(void)
     }
 }
 
+/* ------------------------------------------------------------------------------- the engines' own players --- */
+static void lit(int32_t pan, int32_t y)                 /* tell the screen */
+{
+    E.st.sparks++;
+    E.st.spark_x = (uint8_t)(pan >> 7);
+    E.st.spark_y = (uint8_t)clampi(y, 0, 255);
+}
+
+static void pulse_tick(void)
+{
+    if (E.hold || !E.nch || --E.seq_left > 0)
+        return;
+    E.seq_left = ticks_ms(260 - ((E.p[AI_P_DENSITY] * 110) >> 15));
+    int32_t n = E.seq_n++, per = (int32_t)E.nch * 2 - 2, i = per > 0 ? n % per : 0;
+    if (i >= (int32_t)E.nch)
+        i = per - i;                                       /* up and down the chord */
+    int32_t note = E.ch[i] + 12 + ((n / 16) & 1) * 12;
+    int32_t vel = clampi(8000 + n * 450, 8000, 26000);     /* it builds until the chord moves */
+    int32_t pan = (n & 1) ? 10000 : 22000;
+    spark_strike(spark_free(0, NSPARK), WN(), note, vel, pan, 0);
+    lit(pan, i * 50);
+    if ((n & 7) == 0)
+        boom_hit(root_now() - 12, 24000, 260);             /* lub */
+    else if ((n & 7) == 1)
+        boom_hit(root_now() - 12, 13000, 200);             /* dub */
+}
+
+static void glass_strike(void)
+{
+    static const uint16_t RATIO[3][5] = { { 256, 706, 1382, 2286, 258 },    /* a bowl */
+                                          { 256, 379, 535, 655, 861 },      /* a gong */
+                                          { 256, 593, 1035, 1590, 257 } };  /* bowed glass */
+    static const int16_t AMP[5] = { 12000, 7000, 4500, 2800, 9000 };
+    uint32_t kind = rnd_n(3);
+    int32_t note = E.ch[rnd_n(E.nch)] + (kind == 1 ? -12 : kind == 2 ? 12 : 0);
+    int32_t pan = 4000 + (int32_t)rnd_n(24768);
+    uint32_t base = pitch_inc((note << 8) + E.tape_pitch);
+    for (unsigned j = 0; j < 5; j++) {
+        mode_t_ *m = &E.mode[0];
+        for (unsigned i = 1; i < NMODE; i++)
+            if (E.mode[i].lvl < m->lvl)
+                m = &E.mode[i];
+        uint32_t inc = (base >> 8) * RATIO[kind][j];
+        m->inc = inc < 0x60000000u ? inc : 0;
+        m->top = AMP[j] << 9;
+        m->step = m->top / ticks_ms(kind == 2 ? 2500 : 5) + 1;
+        m->dk = decay_dk((kind == 1 ? 5000 : 7000) / (int32_t)(j == 4 ? 1 : j + 1));
+        pan_gains(pan, &m->gl, &m->gr);
+    }
+    lit(pan, (note - 40) * 5);
+}
+
+static void engines_tick(void)
+{
+    int en = eng();
+    if (en == EN_PULSE)
+        pulse_tick();
+    if (en == EN_GLASS && !E.hold && E.nch && --E.strike_left <= 0) {
+        glass_strike();
+        int32_t mean = (evolve_ms() / 5 * density_scale()) >> 8;
+        E.strike_left = ticks_ms(mean / 2 + (int32_t)rnd_n((uint32_t)mean + 1u));
+    }
+    for (unsigned i = 0; i < NMODE; i++) {
+        mode_t_ *m = &E.mode[i];
+        m->a0 = m->a1;
+        if (m->step) {
+            m->lvl += m->step;
+            if (m->lvl >= m->top) {
+                m->lvl = m->top;
+                m->step = 0;
+            }
+        } else if (m->lvl) {
+            m->lvl = env_decay(m->lvl, m->dk);
+            if (m->lvl < (1 << 11))
+                m->lvl = 0;
+        }
+        m->a1 = m->lvl >> 9;
+    }
+    boom_t *b = &E.boom;
+    b->a0 = b->a1;
+    if (b->lvl) {
+        b->pitch -= (b->pitch - b->low) >> 5;
+        b->lvl = env_decay(b->lvl, b->dk);
+        if (b->lvl < (1 << 11))
+            b->lvl = 0;
+    }
+    b->a1 = b->lvl >> 9;
+}
+
+static void modes_render(int32_t *L, int32_t *R, int32_t *bL, int32_t *bR, unsigned o, unsigned n)
+{
+    for (unsigned i = 0; i < NMODE; i++) {
+        mode_t_ *m = &E.mode[i];
+        if (!m->a0 && !m->a1)
+            continue;
+        for (unsigned k = 0; k < n; k++) {
+            int32_t amp = m->a0 + (((m->a1 - m->a0) * (int32_t)(o + k)) >> 5);
+            int32_t y = mul15(sine(m->ph), amp);
+            m->ph += m->inc;
+            L[k] += mul15(y, m->gl);
+            R[k] += mul15(y, m->gr);
+        }
+    }
+    boom_t *b = &E.boom;
+    if (b->a0 || b->a1) {
+        uint32_t inc = pitch_inc(b->pitch + E.tape_pitch);
+        for (unsigned k = 0; k < n; k++) {
+            int32_t amp = b->a0 + (((b->a1 - b->a0) * (int32_t)(o + k)) >> 5);
+            int32_t y = mul15(sine(b->ph), amp);
+            b->ph += inc;
+            bL[k] += y;
+            bR[k] += y;
+        }
+    }
+}
+
+/* grains of what has just sounded, from the right echo line (the echo runs mono meanwhile). HOLD stops the
+ * recording: the cloud goes on over what it holds */
+static void grains_render(unsigned n)
+{
+    int16_t *buf = E.dr;
+    for (unsigned k = 0; k < n; k++) {
+        int32_t in = ((pL[k] + pR[k]) >> 1) + ((dL[k] + dR[k]) >> 3) + ((sL[k] + sR[k]) >> 1) + g[k];
+        if (!E.hold) {
+            buf[E.cap_w] = (int16_t)sat16(in);
+            E.cap_w = E.cap_w + 1u == DLY_LEN ? 0u : E.cap_w + 1u;
+        }
+        if (--E.grain_left <= 0) {
+            E.grain_left = 2600 - ((E.p[AI_P_DENSITY] * 1900) >> 15) + (int32_t)rnd_n(700);
+            for (unsigned i = 0; i < NGRAIN; i++) {
+                grain_t *v = &E.grain[i];
+                if (v->t < v->len)
+                    continue;
+                static const int16_t RATE[6] = { 128, 256, 256, 384, 512, -256 };
+                v->rate = RATE[rnd_n(6)];
+                v->len = 2500 + (int32_t)rnd_n(4500);
+                v->t = 0;
+                v->winc = (32767 << 8) / v->len;        /* one division a grain, none a sample */
+                int32_t back = v->len * 2 + 64 + (int32_t)rnd_n((uint32_t)((int32_t)DLY_LEN - v->len * 4 - 128));
+                v->start = (E.cap_w + DLY_LEN - (uint32_t)back) % DLY_LEN;
+                int32_t pan = (int32_t)rnd_n(32768);
+                pan_gains(pan, &v->gl, &v->gr);
+                lit(pan, (v->rate < 0 ? -v->rate : v->rate) / 2);
+                break;
+            }
+        }
+        for (unsigned i = 0; i < NGRAIN; i++) {
+            grain_t *v = &E.grain[i];
+            if (v->t >= v->len)
+                continue;
+            int32_t x = (v->t * v->winc) >> 8;
+            int32_t win = x < 16384 ? 2 * x : 2 * (32767 - x);
+            uint32_t at = (uint32_t)((int32_t)v->start + ((v->t * v->rate) >> 8) + (int32_t)DLY_LEN) % DLY_LEN;
+            int32_t s0 = buf[at], s1 = buf[at + 1u == DLY_LEN ? 0u : at + 1u];
+            s0 += ((s1 - s0) * ((v->t * v->rate) & 255)) >> 8;       /* between the samples */
+            int32_t y = mul15(s0, clampi(win, 0, 32767));
+            sL[k] += mul15(y, v->gl);
+            sR[k] += mul15(y, v->gr);
+            v->t++;
+        }
+    }
+}
+
 static void control(void)
 {
     drift_tick();
@@ -1069,6 +1282,7 @@ static void control(void)
     }
     pads_tick();
     sparks_tick();
+    engines_tick();
     E.wx_gain += clampi((E.hold ? 0 : 32767) - E.wx_gain, -24, 24);     /* ~1 s */
     if (E.wx_gain > 0) {
         weather_tick(&E.wx[0], WORLDS[E.world].f[F_W1], WORLDS[E.world].f[F_W2]);
@@ -1090,6 +1304,7 @@ static void render(const int16_t *in, int16_t *out, unsigned o, unsigned n)
     pads_render(pL, pR, o, n);
     int32_t spk = E.lv[F_SPARK_LVL];
     sparks_render(sL, sR, o, n, spk, 20000);
+    modes_render(sL, sR, dL, dR, o, n);
     /* the weather: the world's, and during a morph the next one's, crossing */
     int32_t wl = mul15(E.lv[F_WEATHER_LVL], E.p[AI_P_WEATHER] >> 1) * 2;
     wl = mul15(wl, E.wx_gain);
@@ -1119,6 +1334,12 @@ static void render(const int16_t *in, int16_t *out, unsigned o, unsigned n)
     E.g_hp = gh;
     E.g_gate = gg;
     E.m_gtr = mul15(clampi(gpk, 0, 32767), gg);
+
+    int grain = eng() == EN_GRAIN;
+    if (grain) {
+        grains_render(n);
+        E.dr_mute = (int32_t)DLY_LEN;                 /* leaving: don't echo what was recorded */
+    }
 
     /* the chorus on the pads */
     int32_t cdep = mul15(E.lv[F_CHORUS], 8192 + (E.p[AI_P_MOTION] >> 1)) * 2;
@@ -1156,15 +1377,20 @@ static void render(const int16_t *in, int16_t *out, unsigned o, unsigned n)
         for (k = 0; k < n; k++) {
             if (dt != ttgt)
                 dt += clampi(ttgt - dt, -24, 24);
-            int32_t rl = dread(bl, DLY_LEN, w, dt), rr = dread(br, DLY_LEN, w, dt);
+            int32_t rl = dread(bl, DLY_LEN, w, dt), rr = grain ? rl : dread(br, DLY_LEN, w, dt);
+            if (!grain && E.dr_mute) {
+                E.dr_mute--;
+                rr = 0;
+            }
             l1 += ((rl - l1) * at) >> 15;
             l2 += ((rr - l2) * at) >> 15;
             h1 += ((l1 - h1) * ah) >> 15;
             h2 += ((l2 - h2) * ah) >> 15;
             int32_t ins = mul15((sL[k] + sR[k]) >> 1, send) + mul15((pL[k] + pR[k]) >> 2, send >> 1) +
                           mul15(g[k], send);
-            bl[w] = (int16_t)sat16(ins + mul15(l2 - h2, fb));
-            br[w] = (int16_t)sat16(mul15(l1 - h1, fb));
+            bl[w] = (int16_t)sat16(ins + mul15(grain ? l1 - h1 : l2 - h2, fb));
+            if (!grain)
+                br[w] = (int16_t)sat16(mul15(l1 - h1, fb));
             eL[k] = rl;
             eR[k] = rr;
             w = w + 1u == DLY_LEN ? 0u : w + 1u;

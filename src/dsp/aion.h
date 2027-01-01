@@ -14,7 +14,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AI_WORLDS 13
+#define AI_WORLDS 17
 
 /* the player's values, 0 .. 32767; 16384 is each world as designed */
 enum { AI_P_DENSITY, AI_P_EVOLVE, AI_P_SPACE, AI_P_ECHO, AI_P_MOTION, AI_P_WEATHER, AI_P_GUITAR, AI_PARAMS };
