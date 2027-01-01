@@ -2,14 +2,14 @@
 
 Generative ambient worlds for the **M-VAVE Pocket AMP**. Each world plays on its own, for as long as you let it: a
 drone, slow chord pads, sparks (bells, glass, plucked strings), and its weather, through a chorus, a ping-pong tape
-echo and a shimmer reverb that can freeze. Plug in your guitar and play into the same echo and reverb, or play
+echo and a shimmer reverb. Plug in your guitar and play into the same echo and reverb, or play
 USB MIDI notes over it.
 
 A sibling of [PLEROMA](https://github.com/2ononen/Pleroma) (Sonicake Pocket Master) and
 [EMPYREAN](https://github.com/2ononen/empyrean) (M-VAVE FM-1). Built on [Pendel](https://github.com/hugelton/Pendel),
 the open Pocket AMP firmware by Hügelton Instruments, and the path [SKRATCH // WOB](https://github.com/mhellar/wobblelooperpocketamp) opened.
 
-![The eight worlds](https://2ononen.github.io/aion/worlds.png)
+![The eleven worlds](https://2ononen.github.io/aion/worlds.png)
 
 **[Play it in the browser](https://2ononen.github.io/aion/)** (the firmware's own code, screen included) ·
 **[Install it](https://2ononen.github.io/aion/install/)** · **[Manual](docs/MANUAL.md)**
@@ -26,6 +26,9 @@ the open Pocket AMP firmware by Hügelton Instruments, and the path [SKRATCH // 
 | 6 | **TARTARUS**, the deep below the deep | B♭ phrygian | the void | low bells |
 | 7 | **HESPERIDES**, a garden at dusk, birds in it | G mixolydian | birds | plucked strings |
 | 8 | **ASTERION**, between the stars | F♯ dorian | stars | glass |
+| 9 | **ARMAGEDDON**, the sky burns | G phrygian dominant | fire | tolling low bells |
+| 10 | **ESCHATON**, the end of days | F locrian | the void | low bells |
+| 11 | **ELYSIUM**, the fields above the clouds, a choir | E lydian | stars | soft plucked strings |
 
 Each world has its own scene on the screen, moved by the sound: the sun's path on the sea, snow driven by the wind,
 ripples where the rain and the plucks land, birds that fly across when they sing.
@@ -38,13 +41,13 @@ ripples where the rain and the plucks land, birds that fly across when they sing
 | **PUSH + turn** | the value in the footer: DENSITY, TONE, SPACE, ECHO, MOTION, WEATHER, GUITAR (50 = the world as designed) |
 | **PUSH** | the next value |
 | **LEFT / RIGHT** | the previous / next world, a 5-second morph: the drone glides to the new key, the weather crosses over |
-| **LEFT held** | FREEZE while held: the reverb holds what it has, the world plays on over it |
+| **LEFT held** | HOLD while held: chords, sparks and weather stop; drone and pads sustain, the reverb holds |
 | **RIGHT held** | MUTATE: a new key, the chords in a new order, new drift |
-| **VOL+** | FREEZE on / off |
+| **VOL+** | HOLD on / off |
 | **VOL−** | MUTATE |
 | **HOME** | the scene ↔ all seven values; held 1.5 s: every value back to 50, the tape to 0 |
 | **Volume knob** | the volume |
-| **USB MIDI** | notes: a voice in the world's colour · CC 1 MOTION · CC 64 FREEZE · CC 70–76 (or 20–26) the seven values · program change: the world |
+| **USB MIDI** | notes: a voice in the world's colour · CC 1 MOTION · CC 64 HOLD · CC 70–76 (or 20–26) the seven values · program change: the world |
 
 ## Install
 
@@ -72,7 +75,7 @@ makes that version and a release.
 On a computer:
 
 ```
-make            # the engine's tests: every world with four seeds, the extremes, FREEZE for ten minutes, MUTATE x50
+make            # the engine's tests: every world with four seeds, the extremes, HOLD for ten minutes, MUTATE x50
 make wav        # and the WAVs in build/wav/ (a tour through every world, and a minute of each)
 make screens    # the screens in build/screens/, each world's scene as a GIF
 make player     # the browser player: docs/index.html (clang and wasm-ld)
@@ -88,7 +91,7 @@ all three, pinned): `make gen && JIELI_TOOLCHAIN=... AC79_SDK=... firmware/pa/bu
   CPU notes ask). Per world: a drone (three partials, two detuned oscillators each, two-pole low-pass), eight pad voices
   on band-limited wavetables, six sparks (two-operator FM or a Karplus-Strong string), a weather generator. Then a
   chorus, a ping-pong echo whose time slews like tape, and an 8-line feedback-delay reverb (Hadamard) with diffusion,
-  moving lines, an octave shimmer and FREEZE. About 207 KB of buffers, from the BSP's pool.
+  moving lines and an octave shimmer. About 207 KB of buffers, from the BSP's pool.
 - `src/app/app.c`: the controls. The engine runs in the audio interrupt; the buttons and MIDI reach it through two
   queues it empties at the start of each block.
 - `src/ui/aion_ui.c`: the scenes, on Pendel's canvas (`gfx.c`) and fonts.
