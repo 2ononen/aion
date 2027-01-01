@@ -37,6 +37,8 @@ static const wpal_t WPAL[AI_WORLDS] = {
     { RGB(20, 0, 0), RGB(170, 36, 8), RGB(16, 2, 0), RGB(255, 222, 196), RGB(255, 84, 24), RGB(255, 160, 50), RGB(8, 0, 0) },
     { RGB(8, 8, 10), RGB(70, 58, 52), RGB(10, 9, 9), RGB(228, 222, 214), RGB(220, 170, 120), RGB(150, 144, 138), RGB(0, 0, 0) },
     { RGB(92, 138, 214), RGB(255, 226, 170), RGB(220, 196, 210), RGB(255, 252, 240), RGB(255, 214, 110), RGB(255, 248, 214), RGB(40, 48, 86) },
+    { RGB(8, 0, 0), RGB(110, 8, 0), RGB(20, 0, 0), RGB(255, 210, 180), RGB(255, 60, 0), RGB(255, 180, 40), RGB(4, 0, 0) },
+    { RGB(40, 140, 160), RGB(2, 22, 44), RGB(6, 70, 96), RGB(214, 248, 244), RGB(90, 230, 210), RGB(190, 250, 240), RGB(2, 16, 28) },
 };
 
 static inline uint16_t mix565(uint16_t a, uint16_t b, int32_t t)          /* a -> b, t 0..256 */
@@ -260,6 +262,13 @@ static void scene_start(unsigned w, uint32_t seed)
         hills(scn.hm2, 158, 14, seed + 9u);
         hills(scn.hm, 180, 16, seed);
         break;
+    case 11:                                                /* black teeth of rock */
+        for (int32_t x = 0; x < W; x++) {
+            int32_t u = (x + (int32_t)(hash32(seed + (uint32_t)(x / 24)) % 9u)) % 24;
+            scn.hm[x] = (int16_t)(176 + (u < 12 ? 12 - u : u - 12) * 2);
+        }
+        break;
+    case 12: hills(scn.hm, 188, 7, seed); break;            /* the sea floor */
     default: break;
     }
 }
@@ -520,6 +529,32 @@ static void scene_step(const ai_state_t *s, const wpal_t *p)
             }
         }
         break;
+    case 11:                                               /* GEHENNA: sparks off the fire */
+        if (motes_of(MK_EMBER) < 34 && urn(2) == 0) {
+            mote_t *m = mote_new(MK_EMBER);
+            if (m) {
+                m->x = urn(240) * 256;
+                m->y = (SC1 - 30) * 256;
+                m->vx = urn(160) - 80;
+                m->vy = -(180 + urn(260));
+                m->life = m->max = (int16_t)(60 + urn(90));
+                m->aux = (int16_t)urn(1000);
+            }
+        }
+        break;
+    case 12:                                               /* ATLANTIS: bubbles */
+        if (motes_of(MK_DOT) < 24 && (new_spark || urn(6) == 0)) {
+            mote_t *m = mote_new(MK_DOT);
+            if (m) {
+                m->x = urn(240) * 256;
+                m->y = (SC1 - 14) * 256;
+                m->vx = urn(50) - 25;
+                m->vy = -(90 + urn(140));
+                m->life = m->max = 360;
+                m->sz = (uint8_t)(1 + (urn(4) == 0));
+            }
+        }
+        break;
     default:
         break;
     }
@@ -777,6 +812,80 @@ static void draw_scene(const ai_state_t *s, int32_t fade)
             }
         break;
     }
+    case 11: {                                                   /* GEHENNA */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 180), fade));
+        glow(120, 190, 110, p->acc, (90 + (drone >> 8)) * fade >> 8);
+        for (x = 0; x < W; x++) {                                  /* tongues of flame */
+            int32_t f = (isin((uint32_t)x * 190000000u + t * 500000u) >> 11) +
+                        (isin((uint32_t)x * 410000000u - t * 830000u) >> 11) +
+                        (isin((uint32_t)x * 73000000u + t * 230000u) >> 11);
+            int32_t top = 140 - f - (pads >> 11);
+            for (y = top > ya ? top : ya; y < yb; y++) {
+                int32_t k = (y - top) * 6;
+                px_add(x, y, mix565(p->acc, p->part, k > 256 ? 256 : k), (k > 200 ? 200 : k) * fade >> 8);
+            }
+            for (y = scn.hm[x] > ya ? scn.hm[x] : ya; y < yb; y++)
+                px_set(x, y, mix565(0, p->dark, fade));
+        }
+        break;
+    }
+    case 12: {                                                   /* ATLANTIS */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 196), fade));
+        for (int32_t r = 0; r < 5; r++) {                          /* light from the surface */
+            int32_t tx = 20 + r * 52 + (isin(t * 5000u + (uint32_t)r * 900000000u) >> 11);
+            for (int32_t k = 0; k < 6; k++)
+                line_a(tx + k, SC0, tx - 34 + k * 3, 150, p->part, (18 + (pads >> 11)) * fade >> 8);
+        }
+        uint16_t stone = mix565(0, mix565(p->dark, p->mid, 110), fade);
+        for (int32_t c = 0; c < 6; c++) {                          /* the temple: columns, one broken */
+            int32_t cx = 66 + c * 22, top = c == 4 ? 166 : 136;
+            for (y = top > ya ? top : ya; y < 196 && y < yb; y++)
+                for (x = cx - 4; x <= cx + 4; x++)
+                    px_set(x, y, stone);
+        }
+        for (y = 128 > ya ? 128 : ya; y < 136 && y < yb; y++)      /* its lintel */
+            for (x = 60; x <= 138; x++)
+                px_set(x, y, stone);
+        for (int32_t i = 0; i < 24; i++)                           /* its gable */
+            line_a(60 + i * 2, 127 - i / 2, 138 - i, 127 - i / 2, stone, 90);
+        for (x = 0; x < W; x++)
+            for (y = scn.hm[x] > ya ? scn.hm[x] : ya; y < yb; y++)
+                px_set(x, y, mix565(0, p->dark, fade));
+        for (int32_t k = 0; k < 10; k++) {                         /* weed, swaying */
+            int32_t px = 6 + k * 25 + (k & 1) * 7, py = 196, n = 4 + (k * 5) % 4;
+            if (px > 55 && px < 185)
+                continue;
+            for (int32_t j = 1; j <= n; j++) {
+                int32_t nx = px + (isin(t * 60000u + (uint32_t)(k * 3 + j) * 500000000u) >> 12), ny = py - 9;
+                line_a(px, py, nx, ny, p->acc, 100 * fade >> 8);
+                line_a(px + 1, py, nx + 1, ny, p->acc, 60 * fade >> 8);
+                px = nx;
+                py = ny;
+            }
+        }
+        static const uint16_t FISH[4] = { RGB(255, 150, 50), RGB(250, 220, 80), RGB(150, 210, 255), RGB(240, 110, 140) };
+        for (int32_t i = 0; i < 9; i++) {
+            uint32_t h = hash32((uint32_t)i + 77u);
+            int32_t len = 5 + (int32_t)(h % 6u), dir = (h >> 8) & 1u ? 1 : -1;
+            int32_t run = (int32_t)(((t >> 4) * (2u + (h >> 10) % 4u) / 64u + h % 300u) % 300u);
+            int32_t fx = dir > 0 ? run - 30 : 270 - run;
+            int32_t fy = 52 + (int32_t)((h >> 16) % 120u) + (isin(t * 40000u + h) >> 13);
+            int32_t wag = isin(t * 700000u + h) >> 13;
+            uint16_t c = mix565(0, FISH[i & 3], fade);
+            for (int32_t dx = -len; dx <= len; dx++) {             /* the body */
+                int32_t hh = (len * len - dx * dx) / (2 * len);
+                for (int32_t dy = -hh; dy <= hh; dy++)
+                    px_set(fx + dx, fy + dy, c);
+            }
+            for (int32_t j = 1; j <= len * 2 / 3 + 1; j++)         /* the tail */
+                for (int32_t dy = -j; dy <= j; dy++)
+                    px_set(fx - dir * (len + j - 1), fy + dy + wag * j / 6, c);
+            px_set(fx + dir * (len - 2), fy - 1, 0);               /* the eye */
+        }
+        break;
+    }
     default: {                                                   /* ASTERION */
         for (y = ya; y < yb; y++)
             row_fill(y, mix565(0, sky(p, y, SC1), fade));
@@ -818,6 +927,17 @@ static char *put_int(char *d, int32_t v, int sign)
     return d;
 }
 static int32_t apct(int32_t v) { return (v * 100 + 16383) / 32767; }
+static void put_value(char *b, unsigned id, int32_t v, int unit)
+{
+    char *e = put_int(b, id == AI_P_EVOLVE ? ai_evolve_secs(v) : apct(v), 0);
+    if (id == AI_P_EVOLVE && unit) {
+        e = b;
+        while (*e)
+            e++;
+        e[0] = 's';
+        e[1] = 0;
+    }
+}
 
 static void draw_head(const aion_view_t *v, const wpal_t *p, uint32_t now)
 {
@@ -864,7 +984,7 @@ static void draw_foot(const aion_view_t *v, const wpal_t *p)
     uint16_t lab = v->push_held ? p->acc : mix565(ink, bg, 60);
     cv_text_on(10, FOOT0 + 10, &AF_S, ai_param_name(v->sel), lab, bg);
     abar(84, FOOT0 + 15, 104, 6, s->params[v->sel], v->push_held ? p->acc : mix565(p->acc, bg, 70), mix565(bg, ink, 40), bg);
-    put_int(b, apct(s->params[v->sel]), 0);
+    put_value(b, v->sel, s->params[v->sel], 1);
     cv_text_r(W - 32, FOOT0 + 9, &AF_M, b, ink, bg);
     /* the input: a dot that lights with the guitar */
     int32_t g = s->guitar > 3000 ? 256 : s->guitar / 12;
@@ -900,9 +1020,9 @@ static void draw_overlay(const aion_view_t *v, const wpal_t *p)
     }
     case AO_PARAM: {
         apanel(30, 80, 180, 78, pf);
-        const char *n = ai_param_name(v->sel);
+        const char *n = v->sel == AI_P_EVOLVE ? "EVOLVE, SECONDS" : ai_param_name(v->sel);
         cv_text_on((W - text_w(&AF_S, n)) / 2, 86, &AF_S, n, mix565(p->ink, pf, 70), pf);
-        put_int(b, apct(s->params[v->sel]), 0);
+        put_value(b, v->sel, s->params[v->sel], 0);
         cv_text_on((W - text_w(&AF_L, b)) / 2, 100, &AF_L, b, p->ink, pf);
         abar(44, 141, 152, 6, s->params[v->sel], p->acc, mix565(pf, p->ink, 50), pf);
         break;
@@ -940,7 +1060,7 @@ static void draw_values(const aion_view_t *v, const wpal_t *p)
         }
         cv_text_on(16, y + 4, &AF_S, ai_param_name(i), i == v->sel ? ink : mix565(ink, bg, 70), rb);
         abar(96, y + 8, 96, 6, s->params[i], i == v->sel ? p->acc : mix565(p->acc, rb, 110), mix565(rb, ink, 40), rb);
-        put_int(b, apct(s->params[i]), 0);
+        put_value(b, i, s->params[i], 1);
         cv_text_r(W - 14, y + 4, &AF_S, b, mix565(ink, rb, 40), rb);
     }
 }
