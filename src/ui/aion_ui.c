@@ -39,6 +39,10 @@ static const wpal_t WPAL[AI_WORLDS] = {
     { RGB(92, 138, 214), RGB(255, 226, 170), RGB(220, 196, 210), RGB(255, 252, 240), RGB(255, 214, 110), RGB(255, 248, 214), RGB(40, 48, 86) },
     { RGB(8, 0, 0), RGB(110, 8, 0), RGB(20, 0, 0), RGB(255, 210, 180), RGB(255, 60, 0), RGB(255, 180, 40), RGB(4, 0, 0) },
     { RGB(40, 140, 160), RGB(2, 22, 44), RGB(6, 70, 96), RGB(214, 248, 244), RGB(90, 230, 210), RGB(190, 250, 240), RGB(2, 16, 28) },
+    { RGB(6, 8, 20), RGB(70, 30, 60), RGB(10, 10, 22), RGB(240, 230, 255), RGB(255, 120, 60), RGB(80, 220, 255), RGB(3, 4, 10) },
+    { RGB(4, 6, 10), RGB(14, 24, 34), RGB(8, 14, 20), RGB(226, 236, 240), RGB(230, 190, 100), RGB(150, 210, 230), RGB(0, 0, 0) },
+    { RGB(16, 10, 8), RGB(44, 26, 14), RGB(22, 14, 10), RGB(250, 232, 206), RGB(214, 130, 60), RGB(250, 196, 120), RGB(6, 4, 2) },
+    { RGB(10, 4, 26), RGB(34, 16, 60), RGB(16, 8, 38), RGB(236, 226, 255), RGB(150, 110, 255), RGB(140, 240, 220), RGB(0, 0, 0) },
 };
 
 static inline uint16_t mix565(uint16_t a, uint16_t b, int32_t t)          /* a -> b, t 0..256 */
@@ -269,11 +273,28 @@ static void scene_start(unsigned w, uint32_t seed)
         }
         break;
     case 12: hills(scn.hm, 188, 7, seed); break;            /* the sea floor */
+    case 13:                                                /* towers */
+        for (int32_t x = 0; x < W; x++)
+            scn.hm[x] = (int16_t)(92 + (int32_t)(hash32(seed + (uint32_t)(x / 18)) % 90u) + (x % 18 > 14 ? 40 : 0));
+        break;
     default: break;
     }
 }
 
 /* the step: once a frame, whatever is drawn */
+typedef struct { int16_t x, y; uint32_t born; } ring_t;
+static ring_t ring[8];
+static unsigned ring_i;
+/* a thin circle, added */
+static void circle_a(int32_t cx, int32_t cy, int32_t r, uint16_t c, int32_t a)
+{
+    int32_t n = 24 + r * 5;
+    for (int32_t i = 0; i < n; i++) {
+        uint32_t ph = (uint32_t)i * (0xFFFFFFFFu / (uint32_t)n);
+        px_add(cx + ((isin(ph + 0x40000000u) * r) >> 15), cy + ((isin(ph) * r) >> 15), c, a);
+    }
+}
+
 static void scene_step(const ai_state_t *s, const wpal_t *p)
 {
     int32_t sp = scn.sp;
@@ -553,6 +574,25 @@ static void scene_step(const ai_state_t *s, const wpal_t *p)
                 m->life = m->max = 360;
                 m->sz = (uint8_t)(1 + (urn(4) == 0));
             }
+        }
+        break;
+    case 13:                                               /* PROMETHEUS: rain */
+        if (urn(2) == 0) {
+            mote_t *m = mote_new(MK_DOT);
+            if (m) {
+                m->x = urn(260) * 256;
+                m->y = SC0 * 256;
+                m->vx = -200;
+                m->vy = 1300 + urn(500);
+                m->life = m->max = 36;
+                m->sz = 1;
+            }
+        }
+        break;
+    case 15:                                               /* HEPHAESTUS: a ring a strike */
+        if (new_spark) {
+            ring[ring_i] = (ring_t){ (int16_t)(30 + s->spark_x * 180 / 255), (int16_t)(170 - s->spark_y * 100 / 255), scn.t };
+            ring_i = (ring_i + 1u) % 8u;
         }
         break;
     default:
@@ -883,6 +923,68 @@ static void draw_scene(const ai_state_t *s, int32_t fade)
                 for (int32_t dy = -j; dy <= j; dy++)
                     px_set(fx - dir * (len + j - 1), fy + dy + wag * j / 6, c);
             px_set(fx + dir * (len - 2), fy - 1, 0);               /* the eye */
+        }
+        break;
+    }
+    case 13: {                                                   /* PROMETHEUS */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 190), fade));
+        glow(176, 92, 60, p->acc, (80 + (pads >> 8)) * fade >> 8);
+        for (y = ya; y < yb; y++)
+            for (x = 0; x < W; x++)
+                if (y >= scn.hm[x]) {
+                    uint32_t h = hash32((uint32_t)(x / 5 + (y / 7) * 97));
+                    int lit_w = x % 5 > 1 && y % 7 > 3 && (h & 7u) == 0u;
+                    px_set(x, y, mix565(0, lit_w ? ((h >> 8) & 1u ? p->part : p->acc) : p->dark, fade));
+                }
+        break;
+    }
+    case 14: {                                                   /* CHRONOS: rings turning */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 140), fade));
+        glow(120, 120, 40, p->acc, (60 + (drone >> 8)) * fade >> 8);
+        for (int32_t k = 1; k <= 5; k++) {
+            int32_t r = 14 + k * 15;
+            circle_a(120, 120, r, p->part, 70 * fade >> 8);
+            uint32_t ph = (k & 1 ? 1u : 0xFFFFFFFFu) * (t * (9000u + (uint32_t)(6 - k) * 5000u)) + (uint32_t)k * 700000000u;
+            disc(120 + ((isin(ph + 0x40000000u) * r) >> 15), 120 + ((isin(ph) * r) >> 15), 2 + (k == 3), mix565(0, p->acc, fade));
+        }
+        uint32_t beat = s->sparks * (0xFFFFFFFFu / 32u);           /* the hand: a notch a step */
+        line_a(120, 120, 120 + ((isin(beat) * 80) >> 15), 120 - ((isin(beat + 0x40000000u) * 80) >> 15), p->ink,
+               200 * fade >> 8);
+        break;
+    }
+    case 15: {                                                   /* HEPHAESTUS: the ringing */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 150), fade));
+        for (unsigned i = 0; i < 8; i++) {
+            uint32_t age = (t - ring[i].born) >> 9;                /* a pixel every other frame */
+            if (!ring[i].born || age > 90)
+                continue;
+            int32_t a = (int32_t)(90 - age) * 3 * fade >> 8;
+            circle_a(ring[i].x, ring[i].y, 4 + (int32_t)age, p->part, a);
+            circle_a(ring[i].x, ring[i].y, 2 + (int32_t)age * 2 / 3, p->acc, a);
+            glow(ring[i].x, ring[i].y, 12, p->part, a);
+        }
+        break;
+    }
+    case 16: {                                                   /* AETHER: a cloud of grains */
+        for (y = ya; y < yb; y++)
+            row_fill(y, mix565(0, sky(p, y, 130), fade));
+        glow(120, 122, 80, p->acc, (50 + (pads >> 8)) * fade >> 8);
+        for (uint32_t i = 0; i < 220; i++) {
+            uint32_t h = hash32(i + 5u);
+            int32_t r = 10 + (int32_t)(h % 92u);
+            uint32_t ph = h * 2654435761u + t * (1500u + (h >> 12) % 9000u);
+            int32_t px = 120 + ((isin(ph + 0x40000000u) * r) >> 15);
+            int32_t py = 122 + ((isin(ph) * r * 3) >> 17);
+            py += (isin(t * 4000u + h) * (r / 3)) >> 15;
+            int32_t a = (60 + (int32_t)((h >> 20) % 180u)) * fade >> 8;
+            px_add(px, py, i & 3u ? p->part : p->ink, a);
+            if ((h & 15u) == 0u) {
+                px_add(px + 1, py, p->part, a);
+                px_add(px, py + 1, p->part, a);
+            }
         }
         break;
     }
