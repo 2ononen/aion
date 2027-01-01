@@ -51,7 +51,7 @@ MUTATE changes it.
 
 **MIDI:** USB MIDI notes play a soft voice in the world's colour (bell-like or glassy, as its sparks). The sustain
 pedal (CC 64) holds. CC 1 sets MOTION; CC 70 to 76 (or 20 to 26) set the seven values in order; a program change
-picks the world (0 to 12). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
+picks the world (0 to 16). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
 (SKRATCH // WOB's `tools/midi_bridge.py`, or any MIDI router) passes it on.
 
 ## The worlds
@@ -69,6 +69,11 @@ picks the world (0 to 12). The Pocket AMP is a USB device: a keyboard plugs into
 11. **ELYSIUM**: the fields above the clouds. E lydian, a choir with slow vibrato, soft plucked strings, faint starlight.
 12. **GEHENNA**: the pit. A low choir, harsh metal bells, fire.
 13. **ATLANTIS**: the drowned city. A choir and soft bells under a muffled swell, fish and bubbles.
+14. **PROMETHEUS** (analog cinema): brass chords that open as they swell, a boom on each change, a slow lead, rain.
+15. **CHRONOS** (pulse): an organ arpeggio that builds over each chord, with a heartbeat. DENSITY sets its speed.
+16. **HEPHAESTUS** (glass and metal): struck bowls, gongs and bowed glass ringing in long space.
+17. **AETHER** (grain clouds): the world and your guitar cut into grains, some reversed or an octave off. HOLD freezes
+    what it has recorded and keeps playing it.
 
 ## If something goes wrong
 
