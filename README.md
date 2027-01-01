@@ -9,7 +9,7 @@ A sibling of [PLEROMA](https://github.com/2ononen/Pleroma) (Sonicake Pocket Mast
 [EMPYREAN](https://github.com/2ononen/empyrean) (M-VAVE FM-1). Built on [Pendel](https://github.com/hugelton/Pendel),
 the open Pocket AMP firmware by Hügelton Instruments, and the path [SKRATCH // WOB](https://github.com/mhellar/wobblelooperpocketamp) opened.
 
-![The eleven worlds](https://2ononen.github.io/aion/worlds.png)
+![The thirteen worlds](https://2ononen.github.io/aion/worlds.png)
 
 **[Play it in the browser](https://2ononen.github.io/aion/)** (the firmware's own code, screen included) ·
 **[Install it](https://2ononen.github.io/aion/install/)** · **[Manual](docs/MANUAL.md)**
@@ -29,6 +29,8 @@ the open Pocket AMP firmware by Hügelton Instruments, and the path [SKRATCH // 
 | 9 | **ARMAGEDDON**, the sky burns | G phrygian dominant | fire | tolling low bells |
 | 10 | **ESCHATON**, the end of days | F locrian | the void | low bells |
 | 11 | **ELYSIUM**, the fields above the clouds, a choir | E lydian | stars | soft plucked strings |
+| 12 | **GEHENNA**, the pit | F# altered | fire | harsh metal bells |
+| 13 | **ATLANTIS**, the drowned city, a choir | D dorian | surf | soft bells in long echoes |
 
 Each world has its own scene on the screen, moved by the sound: the sun's path on the sea, snow driven by the wind,
 ripples where the rain and the plucks land, birds that fly across when they sing.
@@ -38,7 +40,7 @@ ripples where the rain and the plucks land, birds that fly across when they sing
 | Control | What it does |
 | --- | --- |
 | **Knob** | **TAPE**: the whole world's speed, −12 to +7 semitones. It glides there, like a tape changing speed |
-| **PUSH + turn** | the value in the footer: DENSITY, TONE, SPACE, ECHO, MOTION, WEATHER, GUITAR (50 = the world as designed) |
+| **PUSH + turn** | the value in the footer: DENSITY, EVOLVE, SPACE, ECHO, MOTION, WEATHER, GUITAR (50 = the world as designed; EVOLVE is 5 to 30 seconds a chord, 15 at first) |
 | **PUSH** | the next value |
 | **LEFT / RIGHT** | the previous / next world, a 5-second morph: the drone glides to the new key, the weather crosses over |
 | **LEFT held** | HOLD while held: chords, sparks and weather stop; drone and pads sustain, the reverb holds |
