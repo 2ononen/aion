@@ -211,6 +211,19 @@ int main(int argc, char **argv)
         check(ai_state()->sparks == a, "engine: holds");
     }
 
+    /* HOLD builds; letting go drops into a new chord */
+    {
+        ai_init(pool, sizeof pool, 9);
+        run(6, NULL, NULL, 0);
+        ai_hold(1);
+        run(10, NULL, NULL, 0);
+        check(ai_state()->rise == 32767, "hold: the build reaches the top");
+        uint8_t c0 = ai_state()->chord;
+        ai_hold(0);
+        run(1, NULL, NULL, 0);
+        check(ai_state()->rise == 0 && ai_state()->chord == (uint8_t)(c0 + 1), "release: the drop brings a chord");
+    }
+
     /* 4. MUTATE fifty times, worlds changed mid-morph, the guitar in */
     {
         meter_t m = { 0 };
