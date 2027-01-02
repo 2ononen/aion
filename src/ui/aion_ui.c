@@ -756,6 +756,169 @@ static void draw_motes(const ai_state_t *s, const wpal_t *p, int32_t fade)
     }
 }
 
+/* ---------------- every note, seen: what the first seventeen worlds do when one is struck ------------------------ */
+static void oval(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t c, int32_t a)
+{
+    for (int32_t k = 0, n = 24 + rx; k < n; k++) {
+        uint32_t an = (uint32_t)k * (0xFFFFFFFFu / (uint32_t)n);
+        int32_t x = cx + ((isin(an + 0x40000000u) * rx) >> 15), y = cy + ((isin(an) * ry) >> 15);
+        px_add(x, y, c, a);
+        px_add(x, y + 1, c, a);
+    }
+}
+
+static void rays(int32_t cx, int32_t cy, int32_t n, int32_t r0, int32_t r1, uint32_t turn, uint16_t c, int32_t a)
+{
+    for (int32_t k = 0; k < n; k++) {
+        uint32_t an = (uint32_t)k * (0xFFFFFFFFu / (uint32_t)n) + turn;
+        line_a(cx + ((isin(an + 0x40000000u) * r0) >> 15), cy + ((isin(an) * r0) >> 15),
+               cx + ((isin(an + 0x40000000u) * r1) >> 15), cy + ((isin(an) * r1) >> 15), c, a);
+    }
+}
+
+static void react_draw(unsigned w, const wpal_t *p, int32_t fade, int32_t ya, int32_t yb)
+{
+    for (int i = 3; i >= 0; i--) {                       /* the last four, oldest underneath */
+        int32_t age = nhit[i].age, life = 80;
+        if (age >= life)
+            continue;
+        int32_t g = nh_glow(i, life), a = g * fade >> 8;
+        int32_t nx = 16 + nhit[i].x * 208 / 255, ny = 170 - nhit[i].y * 120 / 255;
+        uint32_t h = hash32((uint32_t)(nhit[i].x * 977 + nhit[i].y * 131) + 7u);
+        switch (w) {
+        case 0:                                          /* HALCYON: rings on the sea, the sun swells */
+            for (int32_t k = 0; k < 3; k++)
+                oval(nx, 150 + ny / 5, 4 + age - k * 9 > 0 ? 4 + age - k * 9 : 1, (4 + age - k * 9) / 4 + 1, p->ink, a);
+            glow(120, 120, 34 + age / 2, p->part, a / 2);
+            break;
+        case 1:                                          /* NYX: a star is born, joined to the last */
+            if (i < 3 && nhit[i + 1].age < 160)
+                line_a(nx, ny, 16 + nhit[i + 1].x * 208 / 255, 170 - nhit[i + 1].y * 120 / 255, p->acc, a);
+            glow(nx, ny, 18, p->part, a);
+            rays(nx, ny, 4, 0, 6 + g / 14, 0, p->ink, a);
+            disc(nx, ny, 2, mix565(0, p->ink, a));
+            break;
+        case 2:                                          /* BOREAS: an aurora curtain falls */
+            for (int32_t k = -22; k <= 22; k += 2) {
+                int32_t top = SC0 + 8 + (isin((uint32_t)(nx + k) * 90000000u + (uint32_t)age * 60000000u) >> 12);
+                int32_t len = 50 + nhit[i].y / 5 - (k < 0 ? -k : k);
+                uint16_t c = (h & 1u) ? RGB(80, 255, 170) : RGB(170, 110, 255);
+                line_a(nx + k, top, nx + k + 6, top + len, c, a * 3 / 4);
+                line_a(nx + k + 1, top, nx + k + 7, top + len, c, a / 2);
+            }
+            break;
+        case 3:                                          /* LETHE: a lantern set on the water */
+            for (int32_t k = 0; k < 3; k++)
+                oval(nx, 172, 6 + age + k * 10, (6 + age + k * 10) / 5, p->acc, a * (3 - k) / 3);
+            glow(nx, 168 - age / 4, 20, RGB(255, 190, 100), a);
+            disc(nx, 168 - age / 4, 4, mix565(0, RGB(255, 220, 150), a));
+            break;
+        case 4:                                          /* HYPERION: the sun throws a shell of fire */
+            halo(120, 100, 30 + age * 2, p->part, a);
+            halo(120, 100, 27 + age * 2, p->acc, a);
+            rays(120, 100, 9, 34 + age, 50 + age * 2, h, p->ink, a);
+            break;
+        case 5:                                          /* TARTARUS: the ground spouts */
+            glow(nx, SC1 - 6, 44, p->acc, a);
+            for (int32_t k = 0; k < 28; k++) {
+                uint32_t q = hash32(h + (uint32_t)k);
+                int32_t vx = (int32_t)(q % 21u) - 10, vy = 40 + (int32_t)((q >> 8) % 36u);
+                int32_t px = nx + vx * age / 14, py = SC1 - 6 - vy * age / 12 + age * age / 24;
+                disc(px, py, 1 + (k & 1), mix565(0, (k & 3) ? p->part : p->ink, a));
+            }
+            break;
+        case 6:                                          /* HESPERIDES: a golden apple rises */
+            glow(nx, 176 - age, 22, p->part, a);
+            disc(nx, 176 - age, 5, mix565(0, RGB(255, 205, 60), a));
+            disc(nx - 1, 175 - age, 2, mix565(0, RGB(255, 248, 200), a));
+            line_a(nx, 171 - age, nx + 4, 167 - age, RGB(120, 200, 90), a);
+            break;
+        case 7:                                          /* ASTERION: a supernova */
+            glow(nx, ny, 16 + age / 3, p->part, a);
+            rays(nx, ny, 12, age / 3, 5 + age, h, p->ink, a);
+            halo(nx, ny, 2 + age, p->acc, a);
+            break;
+        case 8:                                          /* ARMAGEDDON: lightning into the city */
+            if (age < 24) {
+                int32_t lx = nx, ly = SC0;
+                for (int32_t k = 1; k <= 8; k++) {
+                    int32_t qx = nx + (int32_t)(hash32(h + (uint32_t)k) % 29u) - 14, qy = SC0 + k * 16;
+                    for (int32_t d = -1; d <= 1; d++)
+                        line_a(lx + d, ly, qx + d, qy, d ? p->part : p->ink, (24 - age) * 10 * fade >> 8);
+                    lx = qx;
+                    ly = qy;
+                }
+            }
+            glow(nx, 158, 20 + age / 2, p->part, a);
+            break;
+        case 9:                                          /* ESCHATON: the black sun flares and shakes the sky */
+            glow(120, 100, 56 + age / 2, p->part, a);
+            rays(120, 100, 11, 30, 60 + g / 3, h, p->part, a);
+            rays(120, 100, 11, 30, 52 + g / 4, h + 40000000u, p->ink, a);
+            halo(120, 100, 30 + age * 2, p->ink, a);
+            disc(120, 100, 28, 0);
+            break;
+        case 10:                                         /* ELYSIUM: a shaft of light onto the clouds */
+            for (int32_t k = -7; k <= 7; k++)
+                line_a(120 + k / 3, 66, nx + k, 172, p->part, a * (8 - (k < 0 ? -k : k)) / 10);
+            oval(nx, 170, 4 + age / 2, 2 + age / 8, p->ink, a);
+            rays(nx, ny, 8, 3, 6 + g / 24, (uint32_t)age * 20000000u, p->ink, a);
+            break;
+        case 11: {                                       /* GEHENNA: a pillar of fire */
+            int32_t top = 60 + age;
+            for (int32_t k = -9; k <= 9; k++)
+                line_a(nx + k, SC1 - 4, nx + k / 2 + (isin((uint32_t)(k + age) * 300000000u) >> 13), top + (k < 0 ? -k : k) * 4,
+                       (k > -4 && k < 4) ? p->ink : p->part, a * (10 - (k < 0 ? -k : k)) / 10);
+            glow(nx, top + 10, 26, p->part, a);
+            break;
+        }
+        case 12:                                         /* ATLANTIS: the temple tolls, a great bubble rises */
+            oval(99, 134, 10 + age * 2, 6 + age, p->acc, a);
+            glow(nx, 180 - age * 3 / 2, 20, p->acc, a);
+            halo(nx, 180 - age * 3 / 2, 9, p->ink, a);
+            disc(nx - 3, 177 - age * 3 / 2, 2, mix565(0, p->ink, a));
+            break;
+        case 13:                                         /* PROMETHEUS: a searchlight from the roofs */
+            for (int32_t k = -10; k <= 10; k++)
+                line_a(nx, 176, nx + (int32_t)(h % 121u) - 60 + k, SC0, p->ink, a * (11 - (k < 0 ? -k : k)) / 22);
+            glow(nx, 176, 18, p->part, a);
+            break;
+        case 14: {                                       /* CHRONOS: a wave through the orbits */
+            uint32_t an = (uint32_t)nhit[i].y * 16843009u;
+            int32_t r = 14 + nhit[i].y * 70 / 255;
+            halo(120, 118, 6 + age * 2, p->ink, a);
+            glow(120 + ((isin(an + 0x40000000u) * r) >> 15), 118 + ((isin(an) * r) >> 15), 20, p->part, a);
+            disc(120 + ((isin(an + 0x40000000u) * r) >> 15), 118 + ((isin(an) * r) >> 15), 3 + g / 60, mix565(0, p->part, a));
+            break;
+        }
+        case 16:                                         /* AETHER: a cloud bursts and spirals away */
+            glow(nx, ny, 24, p->part, a);
+            for (int32_t k = 0; k < 24; k++) {
+                uint32_t an = (uint32_t)k * 178956970u + (uint32_t)age * 30000000u;
+                int32_t r = 3 + age * (2 + k % 3) / 4;
+                disc(nx + ((isin(an + 0x40000000u) * r) >> 15), ny + ((isin(an) * r) >> 15), 1, mix565(0, (k & 1) ? p->ink : p->acc, a));
+            }
+            break;
+        case 17: {                                       /* BLOOM: a great flower opens where the note fell */
+            static const uint16_t C[4] = { RGB(240, 60, 130), RGB(150, 80, 220), RGB(255, 130, 40), RGB(60, 150, 240) };
+            int32_t r = age < 24 ? 2 + age / 2 : 14;
+            if (age > 56)
+                r = 14 * (80 - age) / 24;
+            for (int32_t k = 0; k < 6; k++) {
+                uint32_t an = (uint32_t)k * 715827882u + h + (uint32_t)age * 8000000u;
+                disc(nx + ((isin(an + 0x40000000u) * r) >> 15), ny + ((isin(an) * r) >> 15), r / 2 + 1, mix565(0, C[h & 3u], fade));
+            }
+            disc(nx, ny, r / 3 + 1, mix565(0, RGB(255, 225, 90), fade));
+            break;
+        }
+        default:
+            break;                                       /* HEPHAESTUS and the newest have their own */
+        }
+    }
+    (void)ya;
+    (void)yb;
+}
+
 /* one strip of the scene */
 static void draw_scene(const ai_state_t *s, int32_t fade)
 {
@@ -1418,6 +1581,7 @@ static void draw_scene(const ai_state_t *s, int32_t fade)
         for (y = SC0 > ya ? SC0 : ya; y < SC0 + 4 && y < yb; y++)
             for (x = 0; x < (s->rise * W) >> 15; x++)
                 px_set(x, y, p->acc);
+    react_draw(w, p, fade, ya, yb);
 }
 
 /* ------------------------------------------------------------------------------------- header, footer, overlays --- */
