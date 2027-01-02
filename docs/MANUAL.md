@@ -57,7 +57,7 @@ MUTATE changes it.
 
 **MIDI:** USB MIDI notes play a soft voice in the world's colour (bell-like or glassy, as its sparks). The sustain
 pedal (CC 64) holds. CC 1 sets MOTION; CC 70 to 79 (or 20 to 29) set the ten values in order; a program change
-picks the world (0 to 21). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
+picks the world (0 to 24). The Pocket AMP is a USB device: a keyboard plugs into a computer, and a MIDI bridge
 (SKRATCH // WOB's `tools/midi_bridge.py`, or any MIDI router) passes it on.
 
 ## The worlds
@@ -90,3 +90,5 @@ drops into its boot loader, from where an install always works again. The instal
 M-VAVE's own firmware.
 
 **Four more:** ANUBIS (a sliding reed flute over a frame drum, pyramids and camels), LEVIATHAN (whale calls in the deep), DAEDALUS (8-bit arpeggios in a maze) and ORPHEUS (a worn music box with record dust). DENSITY sets the speed of ANUBIS's drum, DAEDALUS and ORPHEUS; EVOLVE and DENSITY set how often the whales call.
+
+**And three:** INFERNO (nine tolls, each a semitone lower, and falling wails; DENSITY sets the pace), AVALON (harp runs and chimes round a circle of runes) and SYLVANUS (jungle drums, marimba and bird calls).
