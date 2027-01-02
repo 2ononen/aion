@@ -9,7 +9,7 @@ A sibling of [PLEROMA](https://github.com/2ononen/Pleroma) (Sonicake Pocket Mast
 [EMPYREAN](https://github.com/2ononen/empyrean) (M-VAVE FM-1). Built on [Pendel](https://github.com/hugelton/Pendel),
 the open Pocket AMP firmware by Hügelton Instruments, and the path [SKRATCH // WOB](https://github.com/mhellar/wobblelooperpocketamp) opened.
 
-![The twenty-two worlds](https://2ononen.github.io/aion/worlds.png)
+![The twenty-five worlds](https://2ononen.github.io/aion/worlds.png)
 
 **[Play it in the browser](https://2ononen.github.io/aion/)** (the firmware's own code, screen included) ·
 **[Install it](https://2ononen.github.io/aion/install/)** · **[Manual](docs/MANUAL.md)**
