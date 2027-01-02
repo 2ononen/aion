@@ -228,6 +228,15 @@ static const world_t WORLDS[AI_WORLDS] = {
     { "ORPHEUS", "a worn music box", 41, 7, { 0, 2, 4, 5, 7, 9, 11 }, 4, { 0, 5, 3, 4 }, 4, { 0, 2, 4, 6 },
       W_SOFT, W_SOFT, { 2500, 4000, 2000 }, 24, 3000, 5000, 0, 256, 0, 0, 1500, 72, 93, AI_W_RAIN,
       { 4000, IDX(100), 8000, IDX(110), 12000, 5000, 12000, 420, 13000, 10000, 13000, 20000, 0, IDX(130), 4300, 12, 1500, 12000, 250, IDX(140) } },
+    { "INFERNO", "nine circles down", 36, 7, { 0, 1, 3, 5, 6, 8, 9 }, 4, { 0, 1, 0, 4 }, 3, { 0, 4, 7 },
+      W_WARM, W_CHOIR, { 10000, 14000, 10000 }, 12, 5000, 9000, 0, 362, 0, 0, 3000, 55, 74, AI_W_FIRE,
+      { 12000, IDX(105), 11000, IDX(108), 12000, 9000, 14000, 620, 16000, 12000, 20000, 26000, 0, IDX(120), 3900, 14, 4000, 16000, 20, 15000 } },
+    { "AVALON", "the enchanted isle", 39, 7, { 0, 2, 4, 6, 7, 9, 11 }, 4, { 0, 1, 4, 3 }, 4, { 0, 2, 4, 6 },
+      W_SOFT, W_CHOIR, { 6000, 9000, 7000 }, 24, 3500, 7000, 1, 256, 0, 0, 2000, 70, 94, AI_W_STARS,
+      { 7000, IDX(125), 10000, IDX(160), 12000, 5000, 18000, 390, 18000, 15000, 18000, 24000, 13000, IDX(205), 4300, 9, 1200, 12000, 14, IDX(210) } },
+    { "SYLVANUS", "deep in the green", 38, 5, { 0, 3, 5, 7, 10 }, 4, { 0, 2, 0, 3 }, 3, { 0, 2, 4 },
+      W_SOFT, W_HOLLOW, { 7000, 10000, 5000 }, 12, 3000, 5000, 0, 256, 0, 0, 1500, 60, 80, AI_W_BIRDS,
+      { 7000, IDX(110), 6000, IDX(115), 12000, 12000, 7000, 390, 12000, 8000, 10000, 18000, 0, IDX(170), 4300, 8, 1500, 14000, 12000, 9000 } },
 };
 
 static const char *const PARAM_NAMES[AI_PARAMS] = { "DENSITY", "EVOLVE", "SPACE", "ECHO", "MOTION", "WEATHER",
@@ -293,7 +302,7 @@ typedef struct {
 } weather_t;
 
 /* the last four worlds have engines of their own; the rest share the first */
-enum { EN_CLASSIC, EN_ANALOG, EN_PULSE, EN_GLASS, EN_GRAIN, EN_FLUTE, EN_WHALE, EN_CHIP, EN_BOX };
+enum { EN_CLASSIC, EN_ANALOG, EN_PULSE, EN_GLASS, EN_GRAIN, EN_FLUTE, EN_WHALE, EN_CHIP, EN_BOX, EN_INFERNO, EN_MAGIC, EN_JUNGLE };
 #define NSOLO 4
 enum { SO_FLUTE, SO_WHALE, SO_SQUARE, SO_NOISE, SO_BOX };
 typedef struct { uint32_t ph; int32_t kind, pitch, target, glide, lvl, top, step, dk, a0, a1, gl, gr; } solo_t;
@@ -1245,7 +1254,7 @@ static void solo_tick(int en)
             if (!(n & 7))
                 boom_hit(r - 12, 22000, 90);
             if (!(n & 1))
-                lit(16384, (n & 7) * 30);
+                lit(16384, clampi((note - 55) * 7, 0, 255));
             E.solo_left = ticks_ms(170 - ((dens * 90) >> 15));
         }
     } else if (en == EN_BOX) {                         /* a music box: the same eight notes until the chord moves */
@@ -1256,9 +1265,65 @@ static void solo_tick(int en)
                 int32_t note = E.ch[(h >> ((n & 7) * 3)) % E.nch] + 24;
                 int32_t pan = 9000 + (int32_t)rnd_n(15000);
                 solo_play((unsigned)n & 3u, SO_BOX, note, 14000, 0, 900, pan);
-                lit(pan, (n & 7) * 30);
+                lit(pan, (note % 24) * 10 + 8);
             }
             E.solo_left = ticks_ms(420 - ((dens * 220) >> 15));
+        }
+    } else if (en == EN_INFERNO) {                     /* nine tolls, each a circle lower; wailing that falls */
+        if (--E.solo_left <= 0) {
+            int32_t c = E.solo_n++ % 9;
+            int32_t low = r + 12 - c;                  /* a semitone down a circle */
+            boom_hit(low - 12, 20000, 1600);
+            solo_play(0, SO_BOX, low + 24, 11000, 0, 3800, 10000);
+            solo_play(1, SO_BOX, low + 30, 6500, 0, 3000, 23000);          /* the tritone */
+            lit(16384, c * 28 + 4);                    /* the screen: which circle */
+            E.solo_left = ticks_ms(4600 - ((dens * 2600) >> 15));
+        }
+        if (--E.drum_left <= 0) {
+            unsigned i = 2u + (unsigned)(E.beat_n++ & 1);
+            int32_t note = E.ch[rnd_n(E.nch)] + 24;
+            solo_t *v = solo_play(i, SO_WHALE, note - 9, 7000, 700, 1800, 4000 + (int32_t)rnd_n(25000));
+            v->pitch = (note + 3) << 8;
+            v->glide = 50;
+            E.drum_left = ticks_ms(1800 + (int32_t)rnd_n(3600));
+        }
+    } else if (en == EN_MAGIC) {                       /* harp runs up and down, then chimes in the quiet */
+        if (--E.solo_left <= 0) {
+            int32_t n = E.solo_n++ % 20;               /* 14 of the run, 6 of chimes */
+            int32_t up = (E.beat_n & 1) ? 13 - n : n;
+            int32_t deg = n < 14 ? up : 10 + (int32_t)rnd_n(6);
+            int32_t note = r + 24 + degree(w, deg);
+            int32_t pan = n < 14 ? 5000 + up * 1700 : 4000 + (int32_t)rnd_n(25000);
+            solo_play((unsigned)n & 3u, SO_BOX, note, n < 14 ? 9000 : 7000, 0, n < 14 ? 900 : 2200, pan);
+            lit(pan, (note % 24) * 10 + 8);
+            if (n == 19)
+                E.beat_n++;
+            E.solo_left = ticks_ms(n < 13 ? 105 - ((dens * 50) >> 15)
+                                   : n == 13 ? 700 : n < 19 ? 260 + (int32_t)rnd_n(300) : 1600 - ((dens * 1000) >> 15));
+        }
+    } else if (en == EN_JUNGLE) {                      /* three against two on skins and wood, birds over it */
+        if (--E.drum_left <= 0) {
+            static const uint8_t PAT[16] = { 1, 0, 3, 2, 0, 3, 1, 0, 3, 0, 2, 3, 1, 3, 2, 0 };
+            int32_t n = E.beat_n++, hit = PAT[n & 15];
+            if (hit == 1)
+                boom_hit(r - 5, 18000, 160);
+            else if (hit == 2)
+                boom_hit(r + 7, 11000, 110);
+            else if (hit == 3)
+                solo_play(1, SO_NOISE, 60, 3800, 0, 30, 23000);
+            if ((n % 3) == 0) {                        /* the marimba */
+                int32_t note = E.ch[(unsigned)(n / 3) % E.nch] + 12;
+                solo_play((n & 1) ? 0u : 3u, SO_BOX, note, 10000, 0, 260, 9000 + (n & 7) * 1800);
+                lit(9000 + (n & 7) * 1800, (note % 24) * 10 + 8);
+            }
+            E.drum_left = ticks_ms(190 - ((dens * 80) >> 15));
+        }
+        if (--E.solo_left <= 0) {                      /* a call: quick chirps, upward */
+            int32_t note = r + 48 + (int32_t)rnd_n(12);
+            solo_t *v = solo_play(2, SO_FLUTE, note + 7, 5000, 8, 140, 3000 + (int32_t)rnd_n(27000));
+            v->pitch = note << 8;
+            v->glide = 2500;
+            E.solo_left = ticks_ms((E.solo_n++ % 4) < 3 ? 190 : 2500 + (int32_t)rnd_n(5000));
         }
     }
 }
